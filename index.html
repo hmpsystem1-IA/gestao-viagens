@@ -1,0 +1,2140 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gestão de Viagens — Protótipo</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+/* Design system (from the "Faturamento de Medições" prototype).
+   Tokens first; components reuse them. Class names are shared with public/js. */
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap");
+
+:root {
+  /* Surfaces */
+  --bg: #f4f6f9;
+  --surface: #ffffff;
+  --surface-subtle: #f8fafc;
+  --surface-hover: #f1f3f6;
+  /* Text */
+  --text: #0f1b2d;
+  --text-2: #3b4a5e;
+  --muted: #5b6b80;
+  /* Lines */
+  --border: #d5dde7;
+  --border-soft: #e3e8ef;
+  /* Brand */
+  --primary: #0e72c4;
+  --primary-hover: #0a5a9c;
+  --primary-soft: #e6f1fb;
+  --primary-contrast: #ffffff;
+  --nav-bg: #ffffff;
+  --nav-text: #3b4a5e;
+  --nav-active: #e6f1fb;
+  --nav-hover: #eef3f8;
+  /* Status */
+  --ok: #13703c;
+  --ok-soft: #e7f6ec;
+  --warn: #8a5a00;
+  --warn-soft: #fdf3dc;
+  --danger: #b42318;
+  --danger-soft: #fdecec;
+  --info: #4b3fb8;
+  --info-soft: #f3effd;
+  --focus: #0e72c4;
+  /* Shape and depth */
+  --radius: 8px;
+  --radius-pill: 999px;
+  --shadow: 0 1px 2px rgba(15, 27, 45, 0.06);
+  --shadow-lift: 0 4px 12px rgba(15, 27, 45, 0.12);
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0c1420;
+    --surface: #142033;
+    --surface-subtle: #18263d;
+    --surface-hover: #1d2d46;
+    --text: #e8edf5;
+    --text-2: #c7d1e0;
+    --muted: #9aa8bd;
+    --border: #2c3d57;
+    --border-soft: #22324b;
+    --primary: #5aa7e6;
+    --primary-hover: #7cb9ee;
+    --primary-soft: #16304d;
+    --primary-contrast: #0c1420;
+    --nav-bg: #0a1220;
+    --nav-active: #1f4f7a;
+    --ok: #6fd69a;
+    --ok-soft: #13301f;
+    --warn: #ffcf70;
+    --warn-soft: #3a2c10;
+    --danger: #ff8a80;
+    --danger-soft: #3b1816;
+    --info: #b5a9ff;
+    --info-soft: #241f45;
+    --focus: #5aa7e6;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0c1420;
+  --surface: #142033;
+  --surface-subtle: #18263d;
+  --surface-hover: #1d2d46;
+  --text: #e8edf5;
+  --text-2: #c7d1e0;
+  --muted: #9aa8bd;
+  --border: #2c3d57;
+  --border-soft: #22324b;
+  --primary: #5aa7e6;
+  --primary-hover: #7cb9ee;
+  --primary-soft: #16304d;
+  --primary-contrast: #0c1420;
+  --nav-bg: #0a1220;
+  --nav-active: #1f4f7a;
+  --ok: #6fd69a;
+  --ok-soft: #13301f;
+  --warn: #ffcf70;
+  --warn-soft: #3a2c10;
+  --danger: #ff8a80;
+  --danger-soft: #3b1816;
+  --info: #b5a9ff;
+  --info-soft: #241f45;
+  --focus: #5aa7e6;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.45;
+  font-size: 13px;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+h1 { font-size: 24px; font-weight: 700; letter-spacing: -0.01em; margin: 4px 0 14px; }
+h2 { font-size: 15px; font-weight: 600; margin: 0 0 0.6rem; }
+h3 { font-size: 13px; font-weight: 600; margin: 0.8rem 0 0.4rem; color: var(--text-2); }
+a { color: var(--primary); text-underline-offset: 2px; }
+a:hover { color: var(--primary-hover); }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.skip-link { position: absolute; left: -9999px; }
+.skip-link:focus { left: 8px; top: 8px; background: var(--surface); padding: 6px 10px; z-index: 100; border-radius: var(--radius); }
+.muted { color: var(--muted); }
+.hidden, [hidden] { display: none !important; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+/* App shell: sidebar + content (layout from the prototype) */
+.shell { display: flex; flex-wrap: wrap; min-height: 100vh; }
+.sidebar {
+  flex: 1 1 220px; max-width: 240px; background: var(--nav-bg); border-right: 1px solid var(--border-soft);
+  padding: 20px 12px; display: flex; flex-direction: column; gap: 2px; box-sizing: border-box;
+  position: sticky; top: 0; align-self: flex-start; height: 100vh; overflow-y: auto;
+}
+.sidebar[hidden] { display: none; }
+.sidebar-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 12px 18px; }
+.brand { font-weight: 700; font-size: 15px; letter-spacing: 0.2px; text-decoration: none; color: var(--text); }
+.brand:hover { color: var(--primary); }
+.nav { display: flex; flex-direction: column; gap: 2px; }
+.nav-group { font-size: 11px; font-weight: 600; letter-spacing: 0.6px; color: var(--muted); text-transform: uppercase; padding: 16px 12px 6px; }
+.nav-group:first-child { padding-top: 0; }
+.nav a { display: block; padding: 8px 12px; border-radius: var(--radius); font-size: 14px; color: var(--nav-text); text-decoration: none; }
+.nav a:hover { background: var(--nav-hover); color: var(--text); }
+.nav a[aria-current="page"] { background: var(--nav-active); color: var(--primary); font-weight: 600; }
+.userbox { margin-top: auto; padding: 16px 12px 0; border-top: 1px solid var(--border-soft); display: flex; flex-direction: column; align-items: flex-start; gap: 8px; font-size: 12px; color: var(--muted); }
+.userbox .btn { align-self: flex-start; }
+.sidebar .nav-toggle { display: none; }
+.crumb { font-size: 12px; color: var(--muted); margin-bottom: 2px; }
+@media (max-width: 800px) {
+  .shell { flex-direction: column; flex-wrap: nowrap; }
+  .shell > .container { flex: none; width: 100%; min-width: 0; padding: 16px 14px 24px; }
+  .sidebar { position: static; height: auto; max-width: none; width: 100%; border-right: 0; border-bottom: 1px solid var(--border-soft); padding: 12px 14px; }
+  .sidebar-head { padding: 0; }
+  .sidebar .nav-toggle { display: inline-flex; }
+  .nav { display: none; padding-top: 10px; }
+  .nav.open { display: flex; }
+  .nav a { padding: 10px 12px; }
+  .userbox { margin-top: 0; padding: 12px 0 0; flex-direction: row; align-items: center; justify-content: space-between; width: 100%; }
+  .userbox .btn { align-self: auto; }
+}
+
+/* Layout and cards */
+.shell > .container { flex: 999 1 560px; min-width: 0; max-width: none; margin: 0; padding: 24px 28px 32px; box-sizing: border-box; }
+.container { max-width: 1200px; margin: 0 auto; padding: 20px 16px 32px; }
+.card {
+  background: var(--surface); border: 1px solid var(--border-soft); border-radius: var(--radius);
+  box-shadow: var(--shadow); padding: 16px; margin-bottom: 14px;
+}
+.grid-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.kpi { background: var(--surface); border: 1px solid var(--border-soft); border-radius: var(--radius); box-shadow: var(--shadow); padding: 14px; }
+.kpi .value { font-size: 20px; font-weight: 700; letter-spacing: -0.01em; }
+.kpi .label { color: var(--muted); font-size: 12px; font-weight: 500; margin-top: 2px; }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.two-col { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
+.two-col > * { min-width: 0; }
+@media (max-width: 800px) { .two-col { grid-template-columns: minmax(0, 1fr); } }
+
+/* Tables */
+.table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; min-width: 0; max-width: 100%; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border-soft); vertical-align: top; }
+th { color: var(--muted); font-size: 12px; font-weight: 600; white-space: nowrap; background: var(--surface-subtle); }
+tbody tr:hover td { background: var(--surface-hover); }
+td.num, th.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+tfoot td { font-weight: 600; background: var(--surface-subtle); }
+
+/* Buttons */
+.btn {
+  display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--primary);
+  background: var(--primary); color: var(--primary-contrast); border-radius: var(--radius);
+  padding: 7px 14px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+  text-decoration: none; min-height: 34px; transition: background 0.15s, border-color 0.15s;
+}
+.btn:hover { background: var(--primary-hover); border-color: var(--primary-hover); color: var(--primary-contrast); }
+.btn-secondary { background: var(--surface); color: var(--primary); border-color: var(--border); }
+.btn-secondary:hover { background: var(--primary-soft); border-color: var(--primary); color: var(--primary); }
+.btn-danger { background: var(--surface); color: var(--danger); border-color: var(--danger); }
+.btn-danger:hover { background: var(--danger-soft); color: var(--danger); }
+.btn-small { padding: 4px 10px; min-height: 28px; font-size: 12px; }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.topbar .btn-secondary { background: transparent; color: var(--nav-text); border-color: rgba(255, 255, 255, 0.35); }
+
+/* Forms */
+form.form { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px 14px; }
+.field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.field.full { grid-column: 1 / -1; }
+.field label { font-weight: 600; font-size: 12px; color: var(--text-2); }
+.field .hint { color: var(--muted); font-size: 12px; }
+.field .error { color: var(--danger); font-size: 12px; }
+input, select, textarea {
+  font: inherit; font-size: 13px; color: var(--text); background: var(--surface);
+  border: 1px solid var(--border); border-radius: var(--radius); padding: 7px 10px; min-height: 36px; width: 100%;
+}
+input:focus, select:focus, textarea:focus { border-color: var(--focus); outline: none; box-shadow: 0 0 0 3px var(--primary-soft); }
+textarea { min-height: 72px; resize: vertical; }
+input[aria-invalid="true"], select[aria-invalid="true"], textarea[aria-invalid="true"] { border-color: var(--danger); }
+.form-actions { grid-column: 1 / -1; display: flex; gap: 8px; flex-wrap: wrap; }
+fieldset { border: 1px solid var(--border-soft); border-radius: var(--radius); padding: 12px; grid-column: 1 / -1; background: var(--surface-subtle); }
+legend { font-weight: 600; font-size: 12px; padding: 0 4px; color: var(--text-2); }
+
+/* Alerts and status */
+.alert { border-left: 3px solid var(--danger); background: var(--danger-soft); color: var(--text); padding: 10px 12px; border-radius: var(--radius); margin-bottom: 10px; }
+.alert ul { margin: 4px 0 0 18px; padding: 0; }
+.alert.warn { border-color: var(--warn); background: var(--warn-soft); }
+.alert.ok { border-color: var(--ok); background: var(--ok-soft); }
+
+.badge {
+  display: inline-block; padding: 2px 9px; border-radius: var(--radius-pill); font-size: 11px; font-weight: 600;
+  border: 1px solid var(--border); background: var(--surface-subtle); color: var(--text-2); white-space: nowrap;
+}
+.badge.ok { color: var(--ok); background: var(--ok-soft); border-color: transparent; }
+.badge.warn { color: var(--warn); background: var(--warn-soft); border-color: transparent; }
+.badge.bad { color: var(--danger); background: var(--danger-soft); border-color: transparent; }
+
+/* Progress */
+.progress { height: 8px; background: var(--border-soft); border-radius: var(--radius-pill); overflow: hidden; }
+.progress > span { display: block; height: 100%; background: var(--primary); border-radius: var(--radius-pill); }
+.progress > span.over { background: var(--danger); }
+.progress-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; margin: 4px 0 8px; }
+
+.login { max-width: 380px; margin: 40px auto; }
+.toasts { position: fixed; right: 16px; bottom: 16px; display: flex; flex-direction: column; gap: 8px; z-index: 50; max-width: min(360px, calc(100vw - 32px)); }
+.toast { background: var(--surface); border: 1px solid var(--border); border-left: 3px solid var(--primary); padding: 10px 12px; border-radius: var(--radius); box-shadow: var(--shadow-lift); font-size: 13px; }
+.toast.error { border-left-color: var(--danger); }
+.toast.success { border-left-color: var(--ok); }
+
+.tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+.tabs button[aria-pressed="true"], .tabs a[aria-current="page"] { background: var(--primary); color: var(--primary-contrast); border-color: var(--primary); }
+
+/* Map */
+#map { height: 460px; width: 100%; border-radius: var(--radius); border: 1px solid var(--border); }
+.map-layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 14px; }
+.map-layout > * { min-width: 0; }
+@media (max-width: 860px) { .map-layout { grid-template-columns: minmax(0, 1fr); } }
+
+/* Weekly and monthly calendars */
+.week-scroll { overflow-x: auto; }
+.week-grid { display: grid; grid-template-columns: 56px repeat(7, minmax(108px, 1fr)); min-width: 820px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); overflow: hidden; }
+.week-grid .hdr, .week-grid .hour { padding: 6px 8px; border-bottom: 1px solid var(--border-soft); font-size: 11px; color: var(--muted); }
+.week-grid .hdr { font-weight: 600; color: var(--text-2); position: sticky; top: 0; background: var(--surface-subtle); }
+.week-grid .hour { height: 48px; }
+.week-grid .daycol { position: relative; border-left: 1px solid var(--border-soft); height: calc(14 * 48px); }
+.week-grid .slot { position: absolute; left: 0; right: 0; height: 47px; border-bottom: 1px solid var(--border-soft); }
+.ev {
+  position: absolute; left: 3px; right: 3px; overflow: hidden; font-size: 11px; padding: 3px 6px;
+  border-radius: 6px; background: var(--primary-soft); border-left: 3px solid var(--primary); color: var(--text);
+}
+.month-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; background: var(--surface); }
+.month-grid > .dow { padding: 8px; font-weight: 600; font-size: 11px; color: var(--muted); border-bottom: 1px solid var(--border); background: var(--surface-subtle); }
+.week-row { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); grid-auto-rows: min-content; border-bottom: 1px solid var(--border-soft); }
+.week-row .bars { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; padding: 3px 0; }
+.week-row .days { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.trip-bar { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: var(--radius-pill); background: var(--primary); color: var(--primary-contrast); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin: 0 2px; }
+.day { min-height: 92px; padding: 6px; border-right: 1px solid var(--border-soft); cursor: pointer; background: transparent; border-top: 0; text-align: left; font: inherit; color: var(--text); width: 100%; }
+.day:last-child { border-right: 0; }
+.day:hover { background: var(--surface-hover); }
+.day[aria-pressed="true"] { background: var(--primary-soft); }
+.day.other { color: var(--muted); background: var(--surface-subtle); }
+.day .num { font-weight: 600; font-size: 12px; }
+.chip { display: block; font-size: 11px; border-radius: 4px; padding: 1px 5px; margin-top: 2px; background: var(--primary-soft); color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chip.deadline { background: var(--warn-soft); color: var(--warn); }
+
+.items-editor .item-row { display: grid; grid-template-columns: 2fr 1fr 1fr auto; gap: 8px; align-items: end; margin-bottom: 8px; }
+@media (max-width: 640px) { .items-editor .item-row { grid-template-columns: 1fr; } }
+
+@media (max-width: 600px) {
+  body { font-size: 13px; }
+  .container { padding: 14px 12px 24px; }
+  .card { padding: 12px; }
+}
+
+#proto-banner { position: sticky; top: 0; z-index: 60; display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; justify-content: center; padding: 6px 14px; font-size: 12px; font-weight: 600; background: #fdf3dc; color: #8a5a00; border-bottom: 1px solid #f0d9a4; }
+#proto-banner span { font-weight: 500; }
+</style>
+</head>
+<body>
+<div id="proto-banner" role="note"><strong>Protótipo</strong><span>Dados de demonstração. Salvar, editar e excluir só simulam a ação; nada é gravado. Login: admin@empresa.local · senha Senha@123</span></div>
+<a class="skip-link" href="#main">Pular para o conteúdo</a>
+<div class="shell">
+  <aside class="sidebar" id="topbar" hidden>
+    <div class="sidebar-head">
+      <a class="brand" href="#/inicio">Gestão de Viagens</a>
+      <button type="button" class="btn btn-secondary nav-toggle" id="nav-toggle" aria-expanded="false" aria-controls="nav">Menu</button>
+    </div>
+    <nav class="nav" id="nav" aria-label="Menu principal"></nav>
+    <div class="userbox">
+      <span id="user-label"></span>
+      <button type="button" class="btn btn-secondary btn-small" id="logout">Sair</button>
+    </div>
+  </aside>
+  <main id="main" class="container" tabindex="-1"><p class="muted" role="status">Carregando...</p></main>
+</div>
+<div id="toasts" class="toasts" role="status" aria-live="polite"></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+/* Generated by scripts/build-prototype.js. Do not edit by hand. */
+window.PROTOTYPE_DATA = {"passwords":"Senha@123","settings":{"base_currency":"BRL","display_currency":"BRL","rates":[{"currency":"EUR","rate_to_brl":6},{"currency":"USD","rate_to_brl":5.2}],"currencies":["BRL","USD","EUR"]},"users":[{"id":1,"name":"Ana Administradora","email":"admin@empresa.local","role":"admin","department":"Financeiro","active":1,"created_at":"2026-12-04 12:08:26","role_label":"Administrador"},{"id":2,"name":"Carlos Solicitante","email":"solicitante@empresa.local","role":"requester","department":"Comercial","active":1,"created_at":"2026-12-04 12:08:26","role_label":"Solicitante"},{"id":3,"name":"Beatriz Aprovadora","email":"aprovador@empresa.local","role":"approver","department":"Diretoria","active":1,"created_at":"2026-12-04 12:08:27","role_label":"Aprovador"}],"trips":[{"id":2,"destination":"Belo Horizonte - MG","city":"Belo Horizonte","start_date":"2026-12-08","end_date":"2026-12-10","purpose":"Auditoria de fornecedor","cost_center":"CC-200 Operações","project":"Projeto Fênix","status":"planned","approved_budget_cents":null,"requester_id":2,"created_at":"2026-12-04 12:08:27","updated_at":"2026-12-04 12:08:27","requester_name":"Carlos Solicitante","spent_cents":204540},{"id":1,"destination":"São Paulo - SP","city":"São Paulo","start_date":"2026-11-30","end_date":"2026-12-03","purpose":"Visita a cliente e apresentação de proposta","cost_center":"CC-100 Comercial","project":"Projeto Atlas","status":"ongoing","approved_budget_cents":360000,"requester_id":2,"created_at":"2026-12-04 12:08:27","updated_at":"2026-12-04 12:08:27","requester_name":"Carlos Solicitante","spent_cents":295420}],"tripDetail":{"1":{"id":1,"destination":"São Paulo - SP","city":"São Paulo","start_date":"2026-11-30","end_date":"2026-12-03","purpose":"Visita a cliente e apresentação de proposta","cost_center":"CC-100 Comercial","project":"Projeto Atlas","status":"ongoing","approved_budget_cents":360000,"requester_id":2,"created_at":"2026-12-04 12:08:27","updated_at":"2026-12-04 12:08:27","requester_name":"Carlos Solicitante","summary":{"trip_id":1,"spent_cents":295420,"expense_count":14,"by_category":[{"category":"lodging","count":3,"total_cents":135000},{"category":"food","count":4,"total_cents":97940},{"category":"transport","count":4,"total_cents":31840},{"category":"fuel","count":1,"total_cents":21000},{"category":"other","count":1,"total_cents":5800},{"category":"tolls","count":1,"total_cents":3840}],"budget_cents":360000,"remaining_cents":64580,"percent":82,"usage":[{"id":1,"name":"Teto mensal por solicitante","period":"monthly","action":"block","limit_cents":600000,"spent_cents":430430,"percent":72},{"id":2,"name":"Alimentação diária","period":"daily","action":"flag","limit_cents":30000,"spent_cents":0,"percent":0},{"id":3,"name":"Transporte diário","period":"daily","action":"block","limit_cents":150000,"spent_cents":0,"percent":0},{"id":4,"name":"Hospedagem por viagem","period":"total","action":"flag","limit_cents":300000,"spent_cents":135000,"percent":45}]},"budgets":[{"id":1,"status":"approved","deadline":"2026-11-25","created_at":"2026-12-04 12:08:27"}]},"2":{"id":2,"destination":"Belo Horizonte - MG","city":"Belo Horizonte","start_date":"2026-12-08","end_date":"2026-12-10","purpose":"Auditoria de fornecedor","cost_center":"CC-200 Operações","project":"Projeto Fênix","status":"planned","approved_budget_cents":null,"requester_id":2,"created_at":"2026-12-04 12:08:27","updated_at":"2026-12-04 12:08:27","requester_name":"Carlos Solicitante","summary":{"trip_id":2,"spent_cents":204540,"expense_count":6,"by_category":[{"category":"transport","count":2,"total_cents":138000},{"category":"lodging","count":1,"total_cents":36000},{"category":"food","count":1,"total_cents":18990},{"category":"other","count":1,"total_cents":8900},{"category":"tolls","count":1,"total_cents":2650}],"budget_cents":null,"remaining_cents":null,"percent":null,"usage":[{"id":1,"name":"Teto mensal por solicitante","period":"monthly","action":"block","limit_cents":600000,"spent_cents":430430,"percent":72},{"id":2,"name":"Alimentação diária","period":"daily","action":"flag","limit_cents":30000,"spent_cents":0,"percent":0},{"id":3,"name":"Transporte diário","period":"daily","action":"block","limit_cents":150000,"spent_cents":0,"percent":0},{"id":4,"name":"Hospedagem por viagem","period":"total","action":"flag","limit_cents":300000,"spent_cents":36000,"percent":12}]},"budgets":[{"id":2,"status":"under_review","deadline":"2026-12-05","created_at":"2026-12-04 12:08:27"}]}},"limits":[{"id":1,"name":"Teto mensal por solicitante","role":"requester","category":null,"trip_id":null,"period":"monthly","per_trip":0,"amount_cents":600000,"action":"block","active":1,"created_at":"2026-12-04 12:08:27","trip_destination":null},{"id":2,"name":"Alimentação diária","role":null,"category":"food","trip_id":null,"period":"daily","per_trip":0,"amount_cents":30000,"action":"flag","active":1,"created_at":"2026-12-04 12:08:27","trip_destination":null},{"id":3,"name":"Transporte diário","role":null,"category":"transport","trip_id":null,"period":"daily","per_trip":0,"amount_cents":150000,"action":"block","active":1,"created_at":"2026-12-04 12:08:27","trip_destination":null},{"id":4,"name":"Hospedagem por viagem","role":null,"category":"lodging","trip_id":null,"period":"total","per_trip":1,"amount_cents":300000,"action":"flag","active":1,"created_at":"2026-12-04 12:08:27","trip_destination":null}],"usage":{"1":[{"id":1,"name":"Teto mensal por solicitante","period":"monthly","action":"block","limit_cents":600000,"spent_cents":430430,"percent":72},{"id":2,"name":"Alimentação diária","period":"daily","action":"flag","limit_cents":30000,"spent_cents":0,"percent":0},{"id":3,"name":"Transporte diário","period":"daily","action":"block","limit_cents":150000,"spent_cents":0,"percent":0},{"id":4,"name":"Hospedagem por viagem","period":"total","action":"flag","limit_cents":300000,"spent_cents":135000,"percent":45}],"2":[{"id":1,"name":"Teto mensal por solicitante","period":"monthly","action":"block","limit_cents":600000,"spent_cents":430430,"percent":72},{"id":2,"name":"Alimentação diária","period":"daily","action":"flag","limit_cents":30000,"spent_cents":0,"percent":0},{"id":3,"name":"Transporte diário","period":"daily","action":"block","limit_cents":150000,"spent_cents":0,"percent":0},{"id":4,"name":"Hospedagem por viagem","period":"total","action":"flag","limit_cents":300000,"spent_cents":36000,"percent":12}]},"expenses":[{"id":20,"trip_id":2,"category":"other","amount_cents":8900,"currency":"BRL","amount_brl_cents":8900,"expense_date":"2026-12-03","supplier_id":null,"supplier_name":"Diversos","payment_method":"cartao_corporativo","notes":"Seguro viagem","receipt_path":null,"receipt_name":null,"request_id":null,"status":"ok","warnings":[],"created_by":2,"created_at":"2026-12-04 12:08:27","updated_at":"2026-12-04 12:08:27","supplier_display_name":null,"created_by_name":"Carlos Solicitante","trip_destination":"Belo Horizonte - MG"},{"id":19,"trip_id":2,"category":"tolls","amount_cents":2650,"currency":"BRL","amount_brl_cents":2650,"expense_date":"2026-12-03","supplier_id":null,"supplier_name":"Diversos","payment_method":"pix","notes":"Pedágio MG-050","receipt_path":null,"receipt_name":null,"request_id":null,"status":"ok","warnings":[],"created_by":2,"created_at":"2026-12-04 12:08:27","updated_at":"2026-12-04 12:08:27","supplier_display_name":null,"created_by_name":"Carlos Solicitante","trip_destination":"Belo Horizonte - MG"},{"id":18,"trip_id":2,"category":"food","amount_cents":18990,"currency":"BRL","amount_brl_cents":18990,"expense_date":"2026-12-03","supplier_id":null,"supplier_name":"Diversos","payment_method":"dinheiro","notes":"Almoço da equipe de auditoria","receipt_path":null,"receipt_name":null,"request_id":null,"status":"flagged","warnings":["Limite \"Alimentação diária\" (diário) excedido: gasto de R$ 602,40 ultrapassa o teto de R$ 300,00."],"created_by":2,"created_at":"2026-12-04 12:08:27","updated_at":"2026-12-04 12:08:27","supplier_display_name":null,"created_by_name":"Carlos Solicitante","trip_destination":"Belo Horizonte - MG"},{"id":14,"trip_id":1,"category":"other","amount_cents":5800,"currency":"BRL","amount_brl_cents":5800,"expense_date":"2026-12-03","supplier_id":null,"supplier_name":"Diversos","payment_method":"dinheiro","notes":"Lavanderia","receipt_path":null,"receipt_name":null,"request_id":null,"status":"ok","warnings":[],"created_by":2,"created_at":"2026-12-04 12:08:27","updated_at":"2026-12-04 12:08:27","supplier_display_name":null,"created_by_name":"Carlos Solicitante","trip_destination":"São Paulo - SP"},{"id":13,"trip_id":1,"category":"transport","amount_cents":9600,"currency":"BRL","amount_brl_cents":9600,"expense_date":"2026-12-03","supplier_id":6,"supplier_name":null,"payment_method":"pix","notes":"Retorno ao aeroporto","receipt_path":null,"receipt_name":null,"request_id":null,"status":"ok","warnings":[],"created_by":2,"created_at":"2026-12-04 12:08:27","updated_at":"2026-12-04 12:08:27","supplier_display_name":"Táxi Rápido Paulista","created_by_name":"Carlos Solicitante","trip_destination":"São Paulo - SP"},{"id":12,"trip_id":1,"category":"food","amount_cents":41250,"currency":"BRL","amount_brl_cents":41250,"expense_date":"2026-12-03","supplier_id":4,"supplier_name":null,"payment_method":"cartao_corporativo","notes":"Jantar com a diretoria do cliente","receipt_path":null,"receipt_name":null,"request_id":null,"status":"flagged","warnings":["Limite \"Alimentação diária\" (diário) excedido: gasto de R$ 412,50 ultrapassa o teto de R$ 300,00."],"created_by":2,"created_at":"2026-12-04 12:08:27","updated_at":"2026-12-04 12:08:27","supplier_display_name":"Restaurante Casa do Chef","created_by_name":"Carlos Solicitante","trip_destination":"São Paulo - SP"},{"id":17,"trip_id":2,"category":"lodging","amount_cents":36000,"currency":"BRL","amount_brl_cents":36000,"expense_date":"2026-12-02","supplier_id":3,"supplier_name":null,"payment_method":"cartao_corporativo","notes":"Sinal de reserva (2 noites)","receipt_path":null,"receipt_name":null,"request_id":null,"status":"ok","warnings":[],"created_by":2,"created_at":"2026-12-04 12:08:27","updated_at":"2026-12-04 12:08:27","supplier_display_name":"Hotel Savassi Suites","created_by_name":"Carlos Solicitante","trip_destination":"Belo Horizonte - MG"},{"id":16,"trip_id":2,"category":"transport","amount_cents":30000,"currency":"BRL","amount_brl_cents":30000,"expense_date":"2026-12-02","supplier_id":7,"supplier_name":null,"payment_method":"cartao_corporativo","notes":"Locação de veículo (3 dias)","receipt_path":null,"receipt_name":null,"request_id":null,"status":"ok","warnings":[],"created_by":2,"created_at":"2026-12-04 12:08:27","updated_at":"2026-12-04 12:08:27","supplier_display_name":"Locadora BH Mobilidade","created_by_name":"Carlos Solicitante","trip_destination":"Belo Horizonte - MG"},{"id":11,"trip_id":1,"category":"tolls","amount_cents":3840,"currency":"BRL","amount_brl_cents":3840,"expense_date":"2026-12-02","supplier_id":null,"supplier_name":"Diversos","payment_method":"pix","notes":"Pedágio Rodoanel","receipt_path":null,"receipt_name":null,"request_id":null,"status":"ok","warnings":[],"created_by":2,"created_at":"2026-12-04 12:08:27","updated_at":"2026-12-04 12:08:27","supplier_display_name":null,"created_by_name":"Carlos Solicitante","trip_destination":"São Paulo - SP"},{"id":10,"trip_id":1,"category":"transport","amount_cents":7120,"currency":"BRL","amount_brl_cents":7120,"expense_date":"2026-12-02","supplier_id":6,"supplier_name":null,"payment_method":"pix","notes":"Deslocamentos","receipt_path":null,"receipt_name":null,"request_id":null,"status":"ok","warnings":[],"created_by":2,"created_at":"2026-12-04 12:08:27","updated_at":"2026-12-04 12:08:27","supplier_display_name":"Táxi Rápido Paulista","created_by_name":"Carlos Solicitante","trip_destination":"São Paulo - SP"},{"id":9,"trip_id":1,"category":"food","amount_cents":13470,"currency":"BRL","amount_brl_cents":13470,"expense_date":"2026-12-02","supplier_id":4,"supplier_name":null,"payment_method":"cartao_corporativo","notes":"Café e lanche","receipt_path":null,"receipt_name":null,"request_id":null,"status":"ok","warnings":[],"created_by":2,"created_at":"2026-12-04 12:08:27","updated_at":"2026-12-04 12:08:27","supplier_display_name":"Restaurante Casa do Chef","created_by_name":"Carlos Solicitante","trip_destination":"São Paulo - SP"},{"id":8,"trip_id":1,"category":"lodging","amount_cents":45000,"currency":"BRL","amount_brl_cents":45000,"expense_date":"2026-12-02","supplier_id":1,"supplier_name":null,"payment_method":"cartao_corporativo","notes":"Diária 3","receipt_path":null,"receipt_name":null,"request_id":null,"status":"ok","warnings":[],"created_by":2,"created_at":"2026-12-04 12:08:27","updated_at":"2026-12-04 12:08:27","supplier_display_name":"Hotel Paulista Plaza","created_by_name":"Carlos Solicitante","trip_destination":"São Paulo - SP"},{"id":15,"trip_id":2,"category":"transport","amount_cents":108000,"currency":"BRL","amount_brl_cents":108000,"expense_date":"2026-12-01","supplier_id":9,"supplier_name":null,"payment_method":"cartao_corporativo","notes":"Passagem ida e volta","receipt_path":null,"receipt_name":null,"request_id":null,"status":"ok","warnings":[],"created_by":2,"created_at":"2026-12-04 12:08:27","updated_at":"2026-12-04 12:08:27","supplier_display_name":"Cia Aérea Horizonte","created_by_name":"Carlos Solicitante","trip_destination":"Belo Horizonte - MG"},{"id":7,"trip_id":1,"category":"fuel","amount_cents":21000,"currency":"BRL","amount_brl_cents":21000,"expense_date":"2026-12-01","supplier_id":10,"supplier_name":null,"payment_method":"cartao_corporativo","notes":"Abastecimento de carro alugado","receipt_path":null,"receipt_name":null,"request_id":null,"status":"ok","warnings":[],"created_by":2,"created_at":"2026-12-04 12:08:27","updated_at":"2026-12-04 12:08:27","supplier_display_name":"Posto Avenida Norte","created_by_name":"Carlos Solicitante","trip_destination":"São Paulo - SP"},{"id":6,"trip_id":1,"category":"transport","amount_cents":9230,"currency":"BRL","amount_brl_cents":9230,"expense_date":"2026-12-01","supplier_id":6,"supplier_name":null,"payment_method":"pix","notes":"Reunião no cliente","receipt_path":null,"receipt_name":null,"request_id":null,"status":"ok","warnings":[],"created_by":2,"created_at":"2026-12-04 12:08:27","updated_at":"2026-12-04 12:08:27","supplier_display_name":"Táxi Rápido Paulista","created_by_name":"Carlos Solicitante","trip_destination":"São Paulo - SP"},{"id":5,"trip_id":1,"category":"food","amount_cents":24580,"currency":"BRL","amount_brl_cents":24580,"expense_date":"2026-12-01","supplier_id":4,"supplier_name":null,"payment_method":"cartao_corporativo","notes":"Almoço com cliente","receipt_path":null,"receipt_name":null,"request_id":null,"status":"ok","warnings":[],"created_by":2,"created_at":"2026-12-04 12:08:27","updated_at":"2026-12-04 12:08:27","supplier_display_name":"Restaurante Casa do Chef","created_by_name":"Carlos Solicitante","trip_destination":"São Paulo - SP"},{"id":4,"trip_id":1,"category":"lodging","amount_cents":45000,"currency":"BRL","amount_brl_cents":45000,"expense_date":"2026-12-01","supplier_id":1,"supplier_name":null,"payment_method":"cartao_corporativo","notes":"Diária 2","receipt_path":null,"receipt_name":null,"request_id":null,"status":"ok","warnings":[],"created_by":2,"created_at":"2026-12-04 12:08:27","updated_at":"2026-12-04 12:08:27","supplier_display_name":"Hotel Paulista Plaza","created_by_name":"Carlos Solicitante","trip_destination":"São Paulo - SP"},{"id":3,"trip_id":1,"category":"food","amount_cents":18640,"currency":"BRL","amount_brl_cents":18640,"expense_date":"2026-11-30","supplier_id":4,"supplier_name":null,"payment_method":"cartao_corporativo","notes":"Jantar de boas-vindas","receipt_path":null,"receipt_name":null,"request_id":null,"status":"ok","warnings":[],"created_by":2,"created_at":"2026-12-04 12:08:27","updated_at":"2026-12-04 12:08:27","supplier_display_name":"Restaurante Casa do Chef","created_by_name":"Carlos Solicitante","trip_destination":"São Paulo - SP"},{"id":2,"trip_id":1,"category":"lodging","amount_cents":45000,"currency":"BRL","amount_brl_cents":45000,"expense_date":"2026-11-30","supplier_id":1,"supplier_name":null,"payment_method":"cartao_corporativo","notes":"Diária 1","receipt_path":null,"receipt_name":null,"request_id":null,"status":"ok","warnings":[],"created_by":2,"created_at":"2026-12-04 12:08:27","updated_at":"2026-12-04 12:08:27","supplier_display_name":"Hotel Paulista Plaza","created_by_name":"Carlos Solicitante","trip_destination":"São Paulo - SP"},{"id":1,"trip_id":1,"category":"transport","amount_cents":5890,"currency":"BRL","amount_brl_cents":5890,"expense_date":"2026-11-30","supplier_id":6,"supplier_name":null,"payment_method":"pix","notes":"Aeroporto para hotel","receipt_path":null,"receipt_name":null,"request_id":null,"status":"ok","warnings":[],"created_by":2,"created_at":"2026-12-04 12:08:27","updated_at":"2026-12-04 12:08:27","supplier_display_name":"Táxi Rápido Paulista","created_by_name":"Carlos Solicitante","trip_destination":"São Paulo - SP"}],"suppliers":[{"id":9,"name":"Cia Aérea Horizonte","type":"airline","tax_id":"90.123.456/0001-98","address":"Aeroporto da Pampulha, Belo Horizonte - MG","city":"Belo Horizonte","contact":"empresas@horizonte.example","payment_terms":"30 dias","status":"active","latitude":-19.8512,"longitude":-43.9506,"stars":null,"rooms":null,"nightly_min_cents":null,"nightly_max_cents":null,"breakfast_included":0,"distance_km":null,"created_by":2,"created_at":"2026-12-04 12:08:27","updated_at":"2026-12-04 12:08:27","type_label":"Companhia aérea"},{"id":2,"name":"Hotel Jardins Executive","type":"hotel","tax_id":"23.456.789/0001-21","address":"Rua Augusta, 2200, São Paulo - SP","city":"São Paulo","contact":"grupos@jardinsexec.example","payment_terms":"30 dias","status":"active","latitude":-23.569,"longitude":-46.662,"stars":3,"rooms":60,"nightly_min_cents":22000,"nightly_max_cents":30000,"breakfast_included":1,"distance_km":6.5,"created_by":2,"created_at":"2026-12-04 12:08:27","updated_at":"2026-12-04 12:08:27","type_label":"Hotel"},{"id":1,"name":"Hotel Paulista Plaza","type":"hotel","tax_id":"12.345.678/0001-10","address":"Av. Paulista, 1000, São Paulo - SP","city":"São Paulo","contact":"reservas@paulistaplaza.example","payment_terms":"30 dias","status":"active","latitude":-23.5629,"longitude":-46.6544,"stars":4,"rooms":120,"nightly_min_cents":32000,"nightly_max_cents":48000,"breakfast_included":1,"distance_km":3.2,"created_by":2,"created_at":"2026-12-04 12:08:27","updated_at":"2026-12-04 12:08:27","type_label":"Hotel"},{"id":3,"name":"Hotel Savassi Suites","type":"hotel","tax_id":"34.567.890/0001-32","address":"Rua Pernambuco, 500, Belo Horizonte - MG","city":"Belo Horizonte","contact":"contato@savassisuites.example","payment_terms":"15 dias","status":"active","latitude":-19.9391,"longitude":-43.934,"stars":3,"rooms":80,"nightly_min_cents":18000,"nightly_max_cents":26000,"breakfast_included":1,"distance_km":2.1,"created_by":2,"created_at":"2026-12-04 12:08:27","updated_at":"2026-12-04 12:08:27","type_label":"Hotel"},{"id":7,"name":"Locadora BH Mobilidade","type":"transport","tax_id":"78.901.234/0001-76","address":"Av. Afonso Pena, 800, Belo Horizonte - MG","city":"Belo Horizonte","contact":"(31) 3000-4000","payment_terms":"30 dias","status":"active","latitude":-19.9208,"longitude":-43.9378,"stars":null,"rooms":null,"nightly_min_cents":null,"nightly_max_cents":null,"breakfast_included":0,"distance_km":null,"created_by":2,"created_at":"2026-12-04 12:08:27","updated_at":"2026-12-04 12:08:27","type_label":"Transporte"},{"id":10,"name":"Posto Avenida Norte","type":"other","tax_id":"01.234.567/0001-09","address":"Av. Braz Leme, 4000, São Paulo - SP","city":"São Paulo","contact":"(11) 3000-5000","payment_terms":"À vista","status":"active","latitude":-23.548,"longitude":-46.639,"stars":null,"rooms":null,"nightly_min_cents":null,"nightly_max_cents":null,"breakfast_included":0,"distance_km":null,"created_by":2,"created_at":"2026-12-04 12:08:27","updated_at":"2026-12-04 12:08:27","type_label":"Outro"},{"id":4,"name":"Restaurante Casa do Chef","type":"restaurant","tax_id":"45.678.901/0001-43","address":"Rua Haddock Lobo, 300, São Paulo - SP","city":"São Paulo","contact":"(11) 3000-1000","payment_terms":"À vista","status":"active","latitude":-23.5651,"longitude":-46.6525,"stars":null,"rooms":null,"nightly_min_cents":null,"nightly_max_cents":null,"breakfast_included":0,"distance_km":null,"created_by":2,"created_at":"2026-12-04 12:08:27","updated_at":"2026-12-04 12:08:27","type_label":"Restaurante"},{"id":5,"name":"Restaurante Mar Aberto","type":"restaurant","tax_id":"56.789.012/0001-54","address":"Av. Atlântica, 1500, Rio de Janeiro - RJ","city":"Rio de Janeiro","contact":"(21) 3000-2000","payment_terms":"À vista","status":"active","latitude":-22.9068,"longitude":-43.1729,"stars":null,"rooms":null,"nightly_min_cents":null,"nightly_max_cents":null,"breakfast_included":0,"distance_km":null,"created_by":2,"created_at":"2026-12-04 12:08:27","updated_at":"2026-12-04 12:08:27","type_label":"Restaurante"},{"id":6,"name":"Táxi Rápido Paulista","type":"transport","tax_id":"67.890.123/0001-65","address":"Rua Consolação, 100, São Paulo - SP","city":"São Paulo","contact":"(11) 3000-3000","payment_terms":"30 dias","status":"active","latitude":-23.559,"longitude":-46.66,"stars":null,"rooms":null,"nightly_min_cents":null,"nightly_max_cents":null,"breakfast_included":0,"distance_km":null,"created_by":2,"created_at":"2026-12-04 12:08:27","updated_at":"2026-12-04 12:08:27","type_label":"Transporte"},{"id":8,"name":"Voe Rio Air","type":"airline","tax_id":"89.012.345/0001-87","address":"Aeroporto Internacional do Galeão, Rio de Janeiro - RJ","city":"Rio de Janeiro","contact":"corporativo@voeriorair.example","payment_terms":"30 dias","status":"active","latitude":-22.81,"longitude":-43.2506,"stars":null,"rooms":null,"nightly_min_cents":null,"nightly_max_cents":null,"breakfast_included":0,"distance_km":null,"created_by":2,"created_at":"2026-12-04 12:08:27","updated_at":"2026-12-04 12:08:27","type_label":"Companhia aérea"}],"supplierDetail":{"1":{"id":1,"name":"Hotel Paulista Plaza","type":"hotel","tax_id":"12.345.678/0001-10","address":"Av. Paulista, 1000, São Paulo - SP","city":"São Paulo","contact":"reservas@paulistaplaza.example","payment_terms":"30 dias","status":"active","latitude":-23.5629,"longitude":-46.6544,"stars":4,"rooms":120,"nightly_min_cents":32000,"nightly_max_cents":48000,"breakfast_included":1,"distance_km":3.2,"created_by":2,"created_at":"2026-12-04 12:08:27","updated_at":"2026-12-04 12:08:27","type_label":"Hotel","recent_expenses":[{"id":8,"expense_date":"2026-12-02","category":"lodging","amount_brl_cents":45000,"trip_id":1,"trip_destination":"São Paulo - SP"},{"id":4,"expense_date":"2026-12-01","category":"lodging","amount_brl_cents":45000,"trip_id":1,"trip_destination":"São Paulo - SP"},{"id":2,"expense_date":"2026-11-30","category":"lodging","amount_brl_cents":45000,"trip_id":1,"trip_destination":"São Paulo - SP"}]},"2":{"id":2,"name":"Hotel Jardins Executive","type":"hotel","tax_id":"23.456.789/0001-21","address":"Rua Augusta, 2200, São Paulo - SP","city":"São Paulo","contact":"grupos@jardinsexec.example","payment_terms":"30 dias","status":"active","latitude":-23.569,"longitude":-46.662,"stars":3,"rooms":60,"nightly_min_cents":22000,"nightly_max_cents":30000,"breakfast_included":1,"distance_km":6.5,"created_by":2,"created_at":"2026-12-04 12:08:27","updated_at":"2026-12-04 12:08:27","type_label":"Hotel","recent_expenses":[]},"3":{"id":3,"name":"Hotel Savassi Suites","type":"hotel","tax_id":"34.567.890/0001-32","address":"Rua Pernambuco, 500, Belo Horizonte - MG","city":"Belo Horizonte","contact":"contato@savassisuites.example","payment_terms":"15 dias","status":"active","latitude":-19.9391,"longitude":-43.934,"stars":3,"rooms":80,"nightly_min_cents":18000,"nightly_max_cents":26000,"breakfast_included":1,"distance_km":2.1,"created_by":2,"created_at":"2026-12-04 12:08:27","updated_at":"2026-12-04 12:08:27","type_label":"Hotel","recent_expenses":[{"id":17,"expense_date":"2026-12-02","category":"lodging","amount_brl_cents":36000,"trip_id":2,"trip_destination":"Belo Horizonte - MG"}]},"4":{"id":4,"name":"Restaurante Casa do Chef","type":"restaurant","tax_id":"45.678.901/0001-43","address":"Rua Haddock Lobo, 300, São Paulo - SP","city":"São Paulo","contact":"(11) 3000-1000","payment_terms":"À vista","status":"active","latitude":-23.5651,"longitude":-46.6525,"stars":null,"rooms":null,"nightly_min_cents":null,"nightly_max_cents":null,"breakfast_included":0,"distance_km":null,"created_by":2,"created_at":"2026-12-04 12:08:27","updated_at":"2026-12-04 12:08:27","type_label":"Restaurante","recent_expenses":[{"id":12,"expense_date":"2026-12-03","category":"food","amount_brl_cents":41250,"trip_id":1,"trip_destination":"São Paulo - SP"},{"id":9,"expense_date":"2026-12-02","category":"food","amount_brl_cents":13470,"trip_id":1,"trip_destination":"São Paulo - SP"},{"id":5,"expense_date":"2026-12-01","category":"food","amount_brl_cents":24580,"trip_id":1,"trip_destination":"São Paulo - SP"},{"id":3,"expense_date":"2026-11-30","category":"food","amount_brl_cents":18640,"trip_id":1,"trip_destination":"São Paulo - SP"}]},"5":{"id":5,"name":"Restaurante Mar Aberto","type":"restaurant","tax_id":"56.789.012/0001-54","address":"Av. Atlântica, 1500, Rio de Janeiro - RJ","city":"Rio de Janeiro","contact":"(21) 3000-2000","payment_terms":"À vista","status":"active","latitude":-22.9068,"longitude":-43.1729,"stars":null,"rooms":null,"nightly_min_cents":null,"nightly_max_cents":null,"breakfast_included":0,"distance_km":null,"created_by":2,"created_at":"2026-12-04 12:08:27","updated_at":"2026-12-04 12:08:27","type_label":"Restaurante","recent_expenses":[]},"6":{"id":6,"name":"Táxi Rápido Paulista","type":"transport","tax_id":"67.890.123/0001-65","address":"Rua Consolação, 100, São Paulo - SP","city":"São Paulo","contact":"(11) 3000-3000","payment_terms":"30 dias","status":"active","latitude":-23.559,"longitude":-46.66,"stars":null,"rooms":null,"nightly_min_cents":null,"nightly_max_cents":null,"breakfast_included":0,"distance_km":null,"created_by":2,"created_at":"2026-12-04 12:08:27","updated_at":"2026-12-04 12:08:27","type_label":"Transporte","recent_expenses":[{"id":13,"expense_date":"2026-12-03","category":"transport","amount_brl_cents":9600,"trip_id":1,"trip_destination":"São Paulo - SP"},{"id":10,"expense_date":"2026-12-02","category":"transport","amount_brl_cents":7120,"trip_id":1,"trip_destination":"São Paulo - SP"},{"id":6,"expense_date":"2026-12-01","category":"transport","amount_brl_cents":9230,"trip_id":1,"trip_destination":"São Paulo - SP"},{"id":1,"expense_date":"2026-11-30","category":"transport","amount_brl_cents":5890,"trip_id":1,"trip_destination":"São Paulo - SP"}]},"7":{"id":7,"name":"Locadora BH Mobilidade","type":"transport","tax_id":"78.901.234/0001-76","address":"Av. Afonso Pena, 800, Belo Horizonte - MG","city":"Belo Horizonte","contact":"(31) 3000-4000","payment_terms":"30 dias","status":"active","latitude":-19.9208,"longitude":-43.9378,"stars":null,"rooms":null,"nightly_min_cents":null,"nightly_max_cents":null,"breakfast_included":0,"distance_km":null,"created_by":2,"created_at":"2026-12-04 12:08:27","updated_at":"2026-12-04 12:08:27","type_label":"Transporte","recent_expenses":[{"id":16,"expense_date":"2026-12-02","category":"transport","amount_brl_cents":30000,"trip_id":2,"trip_destination":"Belo Horizonte - MG"}]},"8":{"id":8,"name":"Voe Rio Air","type":"airline","tax_id":"89.012.345/0001-87","address":"Aeroporto Internacional do Galeão, Rio de Janeiro - RJ","city":"Rio de Janeiro","contact":"corporativo@voeriorair.example","payment_terms":"30 dias","status":"active","latitude":-22.81,"longitude":-43.2506,"stars":null,"rooms":null,"nightly_min_cents":null,"nightly_max_cents":null,"breakfast_included":0,"distance_km":null,"created_by":2,"created_at":"2026-12-04 12:08:27","updated_at":"2026-12-04 12:08:27","type_label":"Companhia aérea","recent_expenses":[]},"9":{"id":9,"name":"Cia Aérea Horizonte","type":"airline","tax_id":"90.123.456/0001-98","address":"Aeroporto da Pampulha, Belo Horizonte - MG","city":"Belo Horizonte","contact":"empresas@horizonte.example","payment_terms":"30 dias","status":"active","latitude":-19.8512,"longitude":-43.9506,"stars":null,"rooms":null,"nightly_min_cents":null,"nightly_max_cents":null,"breakfast_included":0,"distance_km":null,"created_by":2,"created_at":"2026-12-04 12:08:27","updated_at":"2026-12-04 12:08:27","type_label":"Companhia aérea","recent_expenses":[{"id":15,"expense_date":"2026-12-01","category":"transport","amount_brl_cents":108000,"trip_id":2,"trip_destination":"Belo Horizonte - MG"}]},"10":{"id":10,"name":"Posto Avenida Norte","type":"other","tax_id":"01.234.567/0001-09","address":"Av. Braz Leme, 4000, São Paulo - SP","city":"São Paulo","contact":"(11) 3000-5000","payment_terms":"À vista","status":"active","latitude":-23.548,"longitude":-46.639,"stars":null,"rooms":null,"nightly_min_cents":null,"nightly_max_cents":null,"breakfast_included":0,"distance_km":null,"created_by":2,"created_at":"2026-12-04 12:08:27","updated_at":"2026-12-04 12:08:27","type_label":"Outro","recent_expenses":[{"id":7,"expense_date":"2026-12-01","category":"fuel","amount_brl_cents":21000,"trip_id":1,"trip_destination":"São Paulo - SP"}]}},"budgets":[{"id":2,"trip_id":2,"status":"under_review","deadline":"2026-12-05","created_by":2,"created_at":"2026-12-04 12:08:27","updated_at":"2026-12-04 12:08:27","trip_destination":"Belo Horizonte - MG","created_by_name":"Carlos Solicitante","total_cents":346000,"status_label":"Em análise"},{"id":1,"trip_id":1,"status":"approved","deadline":"2026-11-25","created_by":2,"created_at":"2026-12-04 12:08:27","updated_at":"2026-12-04 12:08:27","trip_destination":"São Paulo - SP","created_by_name":"Carlos Solicitante","total_cents":360000,"status_label":"Aprovado"}],"budgetDetail":{"1":{"id":1,"trip_id":1,"status":"approved","deadline":"2026-11-25","created_by":2,"created_at":"2026-12-04 12:08:27","updated_at":"2026-12-04 12:08:27","trip_destination":"São Paulo - SP","trip_approved_budget_cents":360000,"created_by_name":"Carlos Solicitante","status_label":"Aprovado","items":[{"id":1,"budget_id":1,"description":"Hospedagem Hotel Paulista Plaza (3 noites)","category":"lodging","estimated_cents":135000},{"id":2,"budget_id":1,"description":"Alimentação da equipe","category":"food","estimated_cents":90000},{"id":3,"budget_id":1,"description":"Transporte urbano (táxi/app)","category":"transport","estimated_cents":60000},{"id":4,"budget_id":1,"description":"Combustível","category":"fuel","estimated_cents":30000},{"id":5,"budget_id":1,"description":"Pedágios","category":"tolls","estimated_cents":10000},{"id":6,"budget_id":1,"description":"Outros (lavanderia, pequenas despesas)","category":"other","estimated_cents":35000}],"total_cents":360000,"events":[{"id":1,"budget_id":1,"from_status":null,"to_status":"draft","user_id":2,"user_name":"Carlos Solicitante","comment":"Orçamento criado","created_at":"2026-12-04 12:08:27"},{"id":2,"budget_id":1,"from_status":"draft","to_status":"submitted","user_id":2,"user_name":"Carlos Solicitante","comment":null,"created_at":"2026-12-04 12:08:27"},{"id":3,"budget_id":1,"from_status":"submitted","to_status":"under_review","user_id":3,"user_name":"Beatriz Aprovadora","comment":null,"created_at":"2026-12-04 12:08:27"},{"id":4,"budget_id":1,"from_status":"under_review","to_status":"approved","user_id":3,"user_name":"Beatriz Aprovadora","comment":"Aprovado dentro da política de viagens.","created_at":"2026-12-04 12:08:27"}],"allowed_transitions":[]},"2":{"id":2,"trip_id":2,"status":"under_review","deadline":"2026-12-05","created_by":2,"created_at":"2026-12-04 12:08:27","updated_at":"2026-12-04 12:08:27","trip_destination":"Belo Horizonte - MG","trip_approved_budget_cents":null,"created_by_name":"Carlos Solicitante","status_label":"Em análise","items":[{"id":7,"budget_id":2,"description":"Hospedagem Hotel Savassi Suites (2 noites)","category":"lodging","estimated_cents":36000},{"id":8,"budget_id":2,"description":"Passagem aérea ida e volta","category":"transport","estimated_cents":210000},{"id":9,"budget_id":2,"description":"Locação de veículo","category":"transport","estimated_cents":60000},{"id":10,"budget_id":2,"description":"Alimentação","category":"food","estimated_cents":40000}],"total_cents":346000,"events":[{"id":5,"budget_id":2,"from_status":null,"to_status":"draft","user_id":2,"user_name":"Carlos Solicitante","comment":"Orçamento criado","created_at":"2026-12-04 12:08:27"},{"id":6,"budget_id":2,"from_status":"draft","to_status":"submitted","user_id":2,"user_name":"Carlos Solicitante","comment":null,"created_at":"2026-12-04 12:08:27"},{"id":7,"budget_id":2,"from_status":"submitted","to_status":"under_review","user_id":3,"user_name":"Beatriz Aprovadora","comment":null,"created_at":"2026-12-04 12:08:27"}],"allowed_transitions":["approved","rejected","changes_requested"]}},"invoices":[{"id":3,"number":"98765","series":"2","issue_date":"2026-12-03","supplier_id":4,"trip_id":1,"expense_id":12,"gross_cents":41240,"tax_cents":1237,"net_cents":40003,"status":"pendente","file_path":null,"file_name":null,"created_by":2,"created_at":"2026-12-04 12:08:27","updated_at":"2026-12-04 12:08:27","supplier_name":"Restaurante Casa do Chef","trip_destination":"São Paulo - SP","expense_amount_cents":41250},{"id":2,"number":"4521","series":"A","issue_date":"2026-12-01","supplier_id":9,"trip_id":2,"expense_id":15,"gross_cents":108000,"tax_cents":0,"net_cents":108000,"status":"pendente","file_path":null,"file_name":null,"created_by":2,"created_at":"2026-12-04 12:08:27","updated_at":"2026-12-04 12:08:27","supplier_name":"Cia Aérea Horizonte","trip_destination":"Belo Horizonte - MG","expense_amount_cents":108000},{"id":1,"number":"000123","series":"1","issue_date":"2026-11-30","supplier_id":1,"trip_id":1,"expense_id":2,"gross_cents":45000,"tax_cents":1350,"net_cents":43650,"status":"pendente","file_path":null,"file_name":null,"created_by":2,"created_at":"2026-12-04 12:08:27","updated_at":"2026-12-04 12:08:27","supplier_name":"Hotel Paulista Plaza","trip_destination":"São Paulo - SP","expense_amount_cents":45000}],"requests":[{"id":3,"requester_id":2,"requester_name":"Carlos Solicitante","department":"Comercial","trip_id":null,"purpose":"Jantar de planejamento estratégico","start_date":"2026-12-04","end_date":"2026-12-04","location":"Rio de Janeiro - RJ","item_type":"meal","estimated_cents":57000,"justification":"Jantar com a equipe comercial no Rio.","status":"rejected","decided_by":3,"decision_comment":"Fora da política de refeições para jantares sem cliente.","decided_at":"2026-12-04 12:08:27","created_at":"2026-12-04 12:08:27","updated_at":"2026-12-04 12:08:27"},{"id":2,"requester_id":2,"requester_name":"Carlos Solicitante","department":"Comercial","trip_id":2,"purpose":null,"start_date":"2026-12-08","end_date":"2026-12-10","location":"Belo Horizonte - MG","item_type":"lodging","estimated_cents":36000,"justification":"Hospedagem para a equipe de auditoria durante 2 noites.","status":"submitted","decided_by":null,"decision_comment":null,"decided_at":null,"created_at":"2026-12-04 12:08:27","updated_at":"2026-12-04 12:08:27"},{"id":1,"requester_id":2,"requester_name":"Carlos Solicitante","department":"Comercial","trip_id":1,"purpose":null,"start_date":"2026-12-02","end_date":"2026-12-02","location":"São Paulo - SP","item_type":"meal","estimated_cents":34900,"justification":"Alimentação da equipe durante a visita ao cliente Atlas.","status":"approved","decided_by":3,"decision_comment":"Dentro do limite de alimentação.","decided_at":"2026-12-04 12:08:27","created_at":"2026-12-04 12:08:27","updated_at":"2026-12-04 12:08:27"}],"requestDetail":{"1":{"id":1,"requester_id":2,"requester_name":"Carlos Solicitante","department":"Comercial","trip_id":1,"purpose":null,"start_date":"2026-12-02","end_date":"2026-12-02","location":"São Paulo - SP","item_type":"meal","estimated_cents":34900,"justification":"Alimentação da equipe durante a visita ao cliente Atlas.","status":"approved","decided_by":3,"decision_comment":"Dentro do limite de alimentação.","decided_at":"2026-12-04 12:08:27","created_at":"2026-12-04 12:08:27","updated_at":"2026-12-04 12:08:27","items":[{"id":1,"request_id":1,"description":"Café da manhã da equipe","quantity":3,"unit_cost_cents":2500},{"id":2,"request_id":1,"description":"Almoço na reunião com o cliente","quantity":4,"unit_cost_cents":6850}],"expenses":[]},"2":{"id":2,"requester_id":2,"requester_name":"Carlos Solicitante","department":"Comercial","trip_id":2,"purpose":null,"start_date":"2026-12-08","end_date":"2026-12-10","location":"Belo Horizonte - MG","item_type":"lodging","estimated_cents":36000,"justification":"Hospedagem para a equipe de auditoria durante 2 noites.","status":"submitted","decided_by":null,"decision_comment":null,"decided_at":null,"created_at":"2026-12-04 12:08:27","updated_at":"2026-12-04 12:08:27","items":[{"id":3,"request_id":2,"description":"Diária Hotel Savassi Suites (standard)","quantity":2,"unit_cost_cents":18000}],"expenses":[]},"3":{"id":3,"requester_id":2,"requester_name":"Carlos Solicitante","department":"Comercial","trip_id":null,"purpose":"Jantar de planejamento estratégico","start_date":"2026-12-04","end_date":"2026-12-04","location":"Rio de Janeiro - RJ","item_type":"meal","estimated_cents":57000,"justification":"Jantar com a equipe comercial no Rio.","status":"rejected","decided_by":3,"decision_comment":"Fora da política de refeições para jantares sem cliente.","decided_at":"2026-12-04 12:08:27","created_at":"2026-12-04 12:08:27","updated_at":"2026-12-04 12:08:27","items":[{"id":4,"request_id":3,"description":"Jantar da equipe (6 pessoas)","quantity":6,"unit_cost_cents":9500}],"expenses":[]}},"events":[{"id":1,"title":"Reunião de alinhamento do projeto Atlas","kind":"meeting","starts_at":"2026-12-03T09:00","ends_at":"2026-12-03T10:30","location":"Av. Paulista, 1000","supplier_id":1,"trip_id":1,"attendees":"Carlos Solicitante; Beatriz Aprovadora","notes":"Pauta: cronograma e premissas de custo.","created_by":2,"created_at":"2026-12-04 12:08:27","updated_at":"2026-12-04 12:08:27","supplier_name":"Hotel Paulista Plaza","supplier_latitude":-23.5629,"supplier_longitude":-46.6544},{"id":2,"title":"Almoço de apresentação com o cliente Atlas","kind":"visit","starts_at":"2026-12-03T12:30","ends_at":"2026-12-03T14:00","location":"Rua Haddock Lobo, 300","supplier_id":4,"trip_id":1,"attendees":"Carlos Solicitante; diretoria do cliente","notes":null,"created_by":2,"created_at":"2026-12-04 12:08:27","updated_at":"2026-12-04 12:08:27","supplier_name":"Restaurante Casa do Chef","supplier_latitude":-23.5651,"supplier_longitude":-46.6525},{"id":3,"title":"Voo São Paulo → Belo Horizonte","kind":"travel_leg","starts_at":"2026-12-08T07:00","ends_at":"2026-12-08T08:00","location":"Aeroporto da Pampulha","supplier_id":9,"trip_id":2,"attendees":"Carlos Solicitante","notes":"Check-in 1h antes.","created_by":2,"created_at":"2026-12-04 12:08:27","updated_at":"2026-12-04 12:08:27","supplier_name":"Cia Aérea Horizonte","supplier_latitude":-19.8512,"supplier_longitude":-43.9506},{"id":4,"title":"Visita de auditoria ao fornecedor","kind":"visit","starts_at":"2026-12-09T10:00","ends_at":"2026-12-09T12:00","location":"Rua Pernambuco, 500","supplier_id":3,"trip_id":2,"attendees":"Carlos Solicitante; Beatriz Aprovadora","notes":"Conferir contratos de diária.","created_by":2,"created_at":"2026-12-04 12:08:27","updated_at":"2026-12-04 12:08:27","supplier_name":"Hotel Savassi Suites","supplier_latitude":-19.9391,"supplier_longitude":-43.934},{"id":5,"title":"Fechamento da auditoria e relatório","kind":"meeting","starts_at":"2026-12-10T15:00","ends_at":"2026-12-10T16:00","location":"Av. Afonso Pena, 800","supplier_id":7,"trip_id":2,"attendees":"Beatriz Aprovadora","notes":null,"created_by":3,"created_at":"2026-12-04 12:08:27","updated_at":"2026-12-04 12:08:27","supplier_name":"Locadora BH Mobilidade","supplier_latitude":-19.9208,"supplier_longitude":-43.9378}],"audit":[{"id":60,"user_id":3,"user_name":"Beatriz Aprovadora","action":"create","entity":"event","entity_id":5,"details":{"title":"Fechamento da auditoria e relatório","starts_at":"2026-12-10T15:00"},"created_at":"2026-12-04 12:08:27"},{"id":59,"user_id":2,"user_name":"Carlos Solicitante","action":"create","entity":"event","entity_id":4,"details":{"title":"Visita de auditoria ao fornecedor","starts_at":"2026-12-09T10:00"},"created_at":"2026-12-04 12:08:27"},{"id":58,"user_id":2,"user_name":"Carlos Solicitante","action":"create","entity":"event","entity_id":3,"details":{"title":"Voo São Paulo → Belo Horizonte","starts_at":"2026-12-08T07:00"},"created_at":"2026-12-04 12:08:27"},{"id":57,"user_id":2,"user_name":"Carlos Solicitante","action":"create","entity":"event","entity_id":2,"details":{"title":"Almoço de apresentação com o cliente Atlas","starts_at":"2026-12-03T12:30"},"created_at":"2026-12-04 12:08:27"},{"id":56,"user_id":2,"user_name":"Carlos Solicitante","action":"create","entity":"event","entity_id":1,"details":{"title":"Reunião de alinhamento do projeto Atlas","starts_at":"2026-12-03T09:00"},"created_at":"2026-12-04 12:08:27"},{"id":55,"user_id":3,"user_name":"Beatriz Aprovadora","action":"reject","entity":"request","entity_id":3,"details":{"comment":"Fora da política de refeições para jantares sem cliente."},"created_at":"2026-12-04 12:08:27"},{"id":54,"user_id":2,"user_name":"Carlos Solicitante","action":"create","entity":"request","entity_id":3,"details":{"item_type":"meal","estimated_cents":57000},"created_at":"2026-12-04 12:08:27"},{"id":53,"user_id":2,"user_name":"Carlos Solicitante","action":"create","entity":"request","entity_id":2,"details":{"item_type":"lodging","estimated_cents":36000},"created_at":"2026-12-04 12:08:27"},{"id":52,"user_id":3,"user_name":"Beatriz Aprovadora","action":"approve","entity":"request","entity_id":1,"details":{"comment":"Dentro do limite de alimentação."},"created_at":"2026-12-04 12:08:27"},{"id":51,"user_id":2,"user_name":"Carlos Solicitante","action":"create","entity":"request","entity_id":1,"details":{"item_type":"meal","estimated_cents":34900},"created_at":"2026-12-04 12:08:27"},{"id":50,"user_id":2,"user_name":"Carlos Solicitante","action":"create","entity":"invoice","entity_id":3,"details":{"number":"98765","warnings":["O valor da nota (R$ 412,40) difere do valor da despesa vinculada (R$ 412,50)."]},"created_at":"2026-12-04 12:08:27"},{"id":49,"user_id":2,"user_name":"Carlos Solicitante","action":"create","entity":"invoice","entity_id":2,"details":{"number":"4521","warnings":[]},"created_at":"2026-12-04 12:08:27"},{"id":48,"user_id":2,"user_name":"Carlos Solicitante","action":"create","entity":"invoice","entity_id":1,"details":{"number":"000123","warnings":[]},"created_at":"2026-12-04 12:08:27"},{"id":47,"user_id":2,"user_name":"Carlos Solicitante","action":"create","entity":"expense","entity_id":20,"details":{"trip_id":2,"category":"other","amount_cents":8900,"currency":"BRL","amount_brl_cents":8900,"expense_date":"2026-12-03","supplier_id":null,"supplier_name":"Diversos","payment_method":"cartao_corporativo","notes":"Seguro viagem","request_id":null,"status":"ok","warnings":[]},"created_at":"2026-12-04 12:08:27"},{"id":46,"user_id":2,"user_name":"Carlos Solicitante","action":"create","entity":"expense","entity_id":19,"details":{"trip_id":2,"category":"tolls","amount_cents":2650,"currency":"BRL","amount_brl_cents":2650,"expense_date":"2026-12-03","supplier_id":null,"supplier_name":"Diversos","payment_method":"pix","notes":"Pedágio MG-050","request_id":null,"status":"ok","warnings":[]},"created_at":"2026-12-04 12:08:27"},{"id":45,"user_id":2,"user_name":"Carlos Solicitante","action":"create","entity":"expense","entity_id":18,"details":{"trip_id":2,"category":"food","amount_cents":18990,"currency":"BRL","amount_brl_cents":18990,"expense_date":"2026-12-03","supplier_id":null,"supplier_name":"Diversos","payment_method":"dinheiro","notes":"Almoço da equipe de auditoria","request_id":null,"status":"flagged","warnings":["Limite \"Alimentação diária\" (diário) excedido: gasto de R$ 602,40 ultrapassa o teto de R$ 300,00."]},"created_at":"2026-12-04 12:08:27"},{"id":44,"user_id":2,"user_name":"Carlos Solicitante","action":"create","entity":"expense","entity_id":17,"details":{"trip_id":2,"category":"lodging","amount_cents":36000,"currency":"BRL","amount_brl_cents":36000,"expense_date":"2026-12-02","supplier_id":3,"supplier_name":null,"payment_method":"cartao_corporativo","notes":"Sinal de reserva (2 noites)","request_id":null,"status":"ok","warnings":[]},"created_at":"2026-12-04 12:08:27"},{"id":43,"user_id":2,"user_name":"Carlos Solicitante","action":"create","entity":"expense","entity_id":16,"details":{"trip_id":2,"category":"transport","amount_cents":30000,"currency":"BRL","amount_brl_cents":30000,"expense_date":"2026-12-02","supplier_id":7,"supplier_name":null,"payment_method":"cartao_corporativo","notes":"Locação de veículo (3 dias)","request_id":null,"status":"ok","warnings":[]},"created_at":"2026-12-04 12:08:27"},{"id":42,"user_id":2,"user_name":"Carlos Solicitante","action":"create","entity":"expense","entity_id":15,"details":{"trip_id":2,"category":"transport","amount_cents":108000,"currency":"BRL","amount_brl_cents":108000,"expense_date":"2026-12-01","supplier_id":9,"supplier_name":null,"payment_method":"cartao_corporativo","notes":"Passagem ida e volta","request_id":null,"status":"ok","warnings":[]},"created_at":"2026-12-04 12:08:27"},{"id":41,"user_id":2,"user_name":"Carlos Solicitante","action":"create","entity":"expense","entity_id":14,"details":{"trip_id":1,"category":"other","amount_cents":5800,"currency":"BRL","amount_brl_cents":5800,"expense_date":"2026-12-03","supplier_id":null,"supplier_name":"Diversos","payment_method":"dinheiro","notes":"Lavanderia","request_id":null,"status":"ok","warnings":[]},"created_at":"2026-12-04 12:08:27"},{"id":40,"user_id":2,"user_name":"Carlos Solicitante","action":"create","entity":"expense","entity_id":13,"details":{"trip_id":1,"category":"transport","amount_cents":9600,"currency":"BRL","amount_brl_cents":9600,"expense_date":"2026-12-03","supplier_id":6,"supplier_name":null,"payment_method":"pix","notes":"Retorno ao aeroporto","request_id":null,"status":"ok","warnings":[]},"created_at":"2026-12-04 12:08:27"},{"id":39,"user_id":2,"user_name":"Carlos Solicitante","action":"create","entity":"expense","entity_id":12,"details":{"trip_id":1,"category":"food","amount_cents":41250,"currency":"BRL","amount_brl_cents":41250,"expense_date":"2026-12-03","supplier_id":4,"supplier_name":null,"payment_method":"cartao_corporativo","notes":"Jantar com a diretoria do cliente","request_id":null,"status":"flagged","warnings":["Limite \"Alimentação diária\" (diário) excedido: gasto de R$ 412,50 ultrapassa o teto de R$ 300,00."]},"created_at":"2026-12-04 12:08:27"},{"id":38,"user_id":2,"user_name":"Carlos Solicitante","action":"create","entity":"expense","entity_id":11,"details":{"trip_id":1,"category":"tolls","amount_cents":3840,"currency":"BRL","amount_brl_cents":3840,"expense_date":"2026-12-02","supplier_id":null,"supplier_name":"Diversos","payment_method":"pix","notes":"Pedágio Rodoanel","request_id":null,"status":"ok","warnings":[]},"created_at":"2026-12-04 12:08:27"},{"id":37,"user_id":2,"user_name":"Carlos Solicitante","action":"create","entity":"expense","entity_id":10,"details":{"trip_id":1,"category":"transport","amount_cents":7120,"currency":"BRL","amount_brl_cents":7120,"expense_date":"2026-12-02","supplier_id":6,"supplier_name":null,"payment_method":"pix","notes":"Deslocamentos","request_id":null,"status":"ok","warnings":[]},"created_at":"2026-12-04 12:08:27"},{"id":36,"user_id":2,"user_name":"Carlos Solicitante","action":"create","entity":"expense","entity_id":9,"details":{"trip_id":1,"category":"food","amount_cents":13470,"currency":"BRL","amount_brl_cents":13470,"expense_date":"2026-12-02","supplier_id":4,"supplier_name":null,"payment_method":"cartao_corporativo","notes":"Café e lanche","request_id":null,"status":"ok","warnings":[]},"created_at":"2026-12-04 12:08:27"},{"id":35,"user_id":2,"user_name":"Carlos Solicitante","action":"create","entity":"expense","entity_id":8,"details":{"trip_id":1,"category":"lodging","amount_cents":45000,"currency":"BRL","amount_brl_cents":45000,"expense_date":"2026-12-02","supplier_id":1,"supplier_name":null,"payment_method":"cartao_corporativo","notes":"Diária 3","request_id":null,"status":"ok","warnings":[]},"created_at":"2026-12-04 12:08:27"},{"id":34,"user_id":2,"user_name":"Carlos Solicitante","action":"create","entity":"expense","entity_id":7,"details":{"trip_id":1,"category":"fuel","amount_cents":21000,"currency":"BRL","amount_brl_cents":21000,"expense_date":"2026-12-01","supplier_id":10,"supplier_name":null,"payment_method":"cartao_corporativo","notes":"Abastecimento de carro alugado","request_id":null,"status":"ok","warnings":[]},"created_at":"2026-12-04 12:08:27"},{"id":33,"user_id":2,"user_name":"Carlos Solicitante","action":"create","entity":"expense","entity_id":6,"details":{"trip_id":1,"category":"transport","amount_cents":9230,"currency":"BRL","amount_brl_cents":9230,"expense_date":"2026-12-01","supplier_id":6,"supplier_name":null,"payment_method":"pix","notes":"Reunião no cliente","request_id":null,"status":"ok","warnings":[]},"created_at":"2026-12-04 12:08:27"},{"id":32,"user_id":2,"user_name":"Carlos Solicitante","action":"create","entity":"expense","entity_id":5,"details":{"trip_id":1,"category":"food","amount_cents":24580,"currency":"BRL","amount_brl_cents":24580,"expense_date":"2026-12-01","supplier_id":4,"supplier_name":null,"payment_method":"cartao_corporativo","notes":"Almoço com cliente","request_id":null,"status":"ok","warnings":[]},"created_at":"2026-12-04 12:08:27"},{"id":31,"user_id":2,"user_name":"Carlos Solicitante","action":"create","entity":"expense","entity_id":4,"details":{"trip_id":1,"category":"lodging","amount_cents":45000,"currency":"BRL","amount_brl_cents":45000,"expense_date":"2026-12-01","supplier_id":1,"supplier_name":null,"payment_method":"cartao_corporativo","notes":"Diária 2","request_id":null,"status":"ok","warnings":[]},"created_at":"2026-12-04 12:08:27"},{"id":30,"user_id":2,"user_name":"Carlos Solicitante","action":"create","entity":"expense","entity_id":3,"details":{"trip_id":1,"category":"food","amount_cents":18640,"currency":"BRL","amount_brl_cents":18640,"expense_date":"2026-11-30","supplier_id":4,"supplier_name":null,"payment_method":"cartao_corporativo","notes":"Jantar de boas-vindas","request_id":null,"status":"ok","warnings":[]},"created_at":"2026-12-04 12:08:27"},{"id":29,"user_id":2,"user_name":"Carlos Solicitante","action":"create","entity":"expense","entity_id":2,"details":{"trip_id":1,"category":"lodging","amount_cents":45000,"currency":"BRL","amount_brl_cents":45000,"expense_date":"2026-11-30","supplier_id":1,"supplier_name":null,"payment_method":"cartao_corporativo","notes":"Diária 1","request_id":null,"status":"ok","warnings":[]},"created_at":"2026-12-04 12:08:27"},{"id":28,"user_id":2,"user_name":"Carlos Solicitante","action":"create","entity":"expense","entity_id":1,"details":{"trip_id":1,"category":"transport","amount_cents":5890,"currency":"BRL","amount_brl_cents":5890,"expense_date":"2026-11-30","supplier_id":6,"supplier_name":null,"payment_method":"pix","notes":"Aeroporto para hotel","request_id":null,"status":"ok","warnings":[]},"created_at":"2026-12-04 12:08:27"},{"id":27,"user_id":3,"user_name":"Beatriz Aprovadora","action":"status","entity":"budget","entity_id":2,"details":{"from":"submitted","to":"under_review","comment":null},"created_at":"2026-12-04 12:08:27"},{"id":26,"user_id":2,"user_name":"Carlos Solicitante","action":"status","entity":"budget","entity_id":2,"details":{"from":"draft","to":"submitted","comment":null},"created_at":"2026-12-04 12:08:27"},{"id":25,"user_id":2,"user_name":"Carlos Solicitante","action":"create","entity":"budget","entity_id":2,"details":{"trip_id":2,"items":4,"total_cents":346000},"created_at":"2026-12-04 12:08:27"},{"id":24,"user_id":3,"user_name":"Beatriz Aprovadora","action":"approve","entity":"budget","entity_id":1,"details":{"from":"under_review","to":"approved","comment":"Aprovado dentro da política de viagens."},"created_at":"2026-12-04 12:08:27"},{"id":23,"user_id":3,"user_name":"Beatriz Aprovadora","action":"status","entity":"budget","entity_id":1,"details":{"from":"submitted","to":"under_review","comment":null},"created_at":"2026-12-04 12:08:27"},{"id":22,"user_id":2,"user_name":"Carlos Solicitante","action":"status","entity":"budget","entity_id":1,"details":{"from":"draft","to":"submitted","comment":null},"created_at":"2026-12-04 12:08:27"},{"id":21,"user_id":2,"user_name":"Carlos Solicitante","action":"create","entity":"budget","entity_id":1,"details":{"trip_id":1,"items":6,"total_cents":360000},"created_at":"2026-12-04 12:08:27"},{"id":20,"user_id":1,"user_name":"Ana Administradora","action":"create","entity":"limit","entity_id":4,"details":{"name":"Hospedagem por viagem","role":null,"category":"lodging","period":"total","trip_id":null,"per_trip":1,"amount_cents":300000,"action":"flag","active":1},"created_at":"2026-12-04 12:08:27"},{"id":19,"user_id":1,"user_name":"Ana Administradora","action":"create","entity":"limit","entity_id":3,"details":{"name":"Transporte diário","role":null,"category":"transport","period":"daily","trip_id":null,"per_trip":0,"amount_cents":150000,"action":"block","active":1},"created_at":"2026-12-04 12:08:27"},{"id":18,"user_id":1,"user_name":"Ana Administradora","action":"create","entity":"limit","entity_id":2,"details":{"name":"Alimentação diária","role":null,"category":"food","period":"daily","trip_id":null,"per_trip":0,"amount_cents":30000,"action":"flag","active":1},"created_at":"2026-12-04 12:08:27"},{"id":17,"user_id":1,"user_name":"Ana Administradora","action":"create","entity":"limit","entity_id":1,"details":{"name":"Teto mensal por solicitante","role":"requester","category":null,"period":"monthly","trip_id":null,"per_trip":0,"amount_cents":600000,"action":"block","active":1},"created_at":"2026-12-04 12:08:27"},{"id":16,"user_id":2,"user_name":"Carlos Solicitante","action":"create","entity":"trip","entity_id":2,"details":{"destination":"Belo Horizonte - MG","city":"Belo Horizonte","purpose":"Auditoria de fornecedor","cost_center":"CC-200 Operações","project":"Projeto Fênix","start_date":"2026-12-08","end_date":"2026-12-10","status":"planned"},"created_at":"2026-12-04 12:08:27"},{"id":15,"user_id":2,"user_name":"Carlos Solicitante","action":"create","entity":"trip","entity_id":1,"details":{"destination":"São Paulo - SP","city":"São Paulo","purpose":"Visita a cliente e apresentação de proposta","cost_center":"CC-100 Comercial","project":"Projeto Atlas","start_date":"2026-11-30","end_date":"2026-12-03","status":"ongoing"},"created_at":"2026-12-04 12:08:27"},{"id":14,"user_id":2,"user_name":"Carlos Solicitante","action":"create","entity":"supplier","entity_id":10,"details":{"name":"Posto Avenida Norte","type":"other","city":"São Paulo"},"created_at":"2026-12-04 12:08:27"},{"id":13,"user_id":2,"user_name":"Carlos Solicitante","action":"create","entity":"supplier","entity_id":9,"details":{"name":"Cia Aérea Horizonte","type":"airline","city":"Belo Horizonte"},"created_at":"2026-12-04 12:08:27"},{"id":12,"user_id":2,"user_name":"Carlos Solicitante","action":"create","entity":"supplier","entity_id":8,"details":{"name":"Voe Rio Air","type":"airline","city":"Rio de Janeiro"},"created_at":"2026-12-04 12:08:27"},{"id":11,"user_id":2,"user_name":"Carlos Solicitante","action":"create","entity":"supplier","entity_id":7,"details":{"name":"Locadora BH Mobilidade","type":"transport","city":"Belo Horizonte"},"created_at":"2026-12-04 12:08:27"},{"id":10,"user_id":2,"user_name":"Carlos Solicitante","action":"create","entity":"supplier","entity_id":6,"details":{"name":"Táxi Rápido Paulista","type":"transport","city":"São Paulo"},"created_at":"2026-12-04 12:08:27"},{"id":9,"user_id":2,"user_name":"Carlos Solicitante","action":"create","entity":"supplier","entity_id":5,"details":{"name":"Restaurante Mar Aberto","type":"restaurant","city":"Rio de Janeiro"},"created_at":"2026-12-04 12:08:27"},{"id":8,"user_id":2,"user_name":"Carlos Solicitante","action":"create","entity":"supplier","entity_id":4,"details":{"name":"Restaurante Casa do Chef","type":"restaurant","city":"São Paulo"},"created_at":"2026-12-04 12:08:27"},{"id":7,"user_id":2,"user_name":"Carlos Solicitante","action":"create","entity":"supplier","entity_id":3,"details":{"name":"Hotel Savassi Suites","type":"hotel","city":"Belo Horizonte"},"created_at":"2026-12-04 12:08:27"},{"id":6,"user_id":2,"user_name":"Carlos Solicitante","action":"create","entity":"supplier","entity_id":2,"details":{"name":"Hotel Jardins Executive","type":"hotel","city":"São Paulo"},"created_at":"2026-12-04 12:08:27"},{"id":5,"user_id":2,"user_name":"Carlos Solicitante","action":"create","entity":"supplier","entity_id":1,"details":{"name":"Hotel Paulista Plaza","type":"hotel","city":"São Paulo"},"created_at":"2026-12-04 12:08:27"},{"id":4,"user_id":1,"user_name":"Ana Administradora","action":"update","entity":"settings","entity_id":null,"details":{"display_currency":"BRL","rates":[{"currency":"USD","rate_to_brl":5.2},{"currency":"EUR","rate_to_brl":6}]},"created_at":"2026-12-04 12:08:27"},{"id":3,"user_id":null,"user_name":"sistema","action":"create","entity":"user","entity_id":3,"details":{"email":"aprovador@empresa.local","role":"approver"},"created_at":"2026-12-04 12:08:27"},{"id":2,"user_id":null,"user_name":"sistema","action":"create","entity":"user","entity_id":2,"details":{"email":"solicitante@empresa.local","role":"requester"},"created_at":"2026-12-04 12:08:26"},{"id":1,"user_id":null,"user_name":"sistema","action":"create","entity":"user","entity_id":1,"details":{"email":"admin@empresa.local","role":"admin"},"created_at":"2026-12-04 12:08:26"}]};
+
+;
+/* Prototype mode: answers every /api call in the browser from data.js.
+   Reads come from the snapshot; writes are simulated and kept only in memory
+   (a reload restores the sample data). Nothing is sent to a server. */
+(function () {
+  'use strict';
+  var D = window.PROTOTYPE_DATA;
+  var originalFetch = window.fetch.bind(window);
+  var session = null; // { id } of the logged user, in memory only
+  var nextId = 1000;
+
+  function respond(status, body) {
+    if (status === 204) return new Response(null, { status: 204 });
+    return new Response(JSON.stringify(body), { status: status, headers: { 'Content-Type': 'application/json; charset=utf-8' } });
+  }
+  function fail(status, message, extra) {
+    return [status, Object.assign({ error: message }, extra || {})];
+  }
+  function parseBody(body) {
+    if (!body) return {};
+    if (typeof body === 'string') { try { return JSON.parse(body); } catch (e) { return {}; } }
+    if (body instanceof FormData) { var out = {}; body.forEach(function (v, k) { if (!(v instanceof File)) out[k] = v; }); return out; }
+    return {};
+  }
+  function currentUser() {
+    if (!session) return null;
+    return D.users.find(function (u) { return u.id === session.id; }) || null;
+  }
+  function byId(list, id) { return list.find(function (x) { return String(x.id) === String(id); }); }
+  function inRange(value, from, to) {
+    if (!value) return false;
+    var day = String(value).slice(0, 10);
+    return (!from || day >= from) && (!to || day <= to);
+  }
+  function cents(reais) {
+    if (reais === undefined || reais === null || reais === '') return null;
+    var s = String(reais).replace(/\s|R\$/g, '');
+    if (s.indexOf(',') >= 0) s = s.replace(/\./g, '').replace(',', '.');
+    var n = Number(s);
+    return isFinite(n) ? Math.round(n * 100) : null;
+  }
+
+  var BUDGET_TRANSITIONS = {
+    draft: ['submitted'], changes_requested: ['submitted'], submitted: ['under_review'],
+    under_review: ['approved', 'rejected', 'changes_requested'], approved: [], rejected: []
+  };
+  var BUDGET_LABELS = { draft: 'Rascunho', submitted: 'Enviado', under_review: 'Em análise', approved: 'Aprovado', rejected: 'Rejeitado', changes_requested: 'Ajustes solicitados' };
+
+  function dashboard() {
+    return {
+      trips: D.trips.length,
+      ongoing_trips: D.trips.filter(function (t) { return t.status === 'ongoing'; }).length,
+      spent_cents: D.expenses.reduce(function (a, e) { return a + e.amount_brl_cents; }, 0),
+      flagged_expenses: D.expenses.filter(function (e) { return e.status === 'flagged'; }).length,
+      budgets_pending: D.budgets.filter(function (b) { return b.status === 'submitted' || b.status === 'under_review'; }).length,
+      requests_pending: D.requests.filter(function (r) { return r.status === 'submitted'; }).length,
+      invoices_pending: D.invoices.filter(function (i) { return i.status === 'pendente'; }).length,
+      recent_expenses: D.expenses.slice(0, 5)
+    };
+  }
+
+  function hotelsCompare(q) {
+    var start = q.checkin, end = q.checkout;
+    if (!q.city || !start || !end || end <= start) return fail(422, 'Informe datas de entrada e saída válidas (saída após a entrada).', { errors: { checkout: 'A saída deve ser após a entrada.' } });
+    var nights = Math.round((Date.parse(end) - Date.parse(start)) / 86400000);
+    var budget = cents(q.budget);
+    if (budget === null && q.trip_id && D.tripDetail[q.trip_id]) {
+      var t = D.tripDetail[q.trip_id];
+      if (t.approved_budget_cents !== null && t.approved_budget_cents !== undefined) budget = t.approved_budget_cents - t.summary.spent_cents;
+    }
+    var hotels = D.suppliers.filter(function (s) { return s.type === 'hotel' && s.status === 'active' && s.city === q.city; })
+      .sort(function (a, b) { return a.nightly_min_cents - b.nightly_min_cents; })
+      .map(function (h) {
+        var total = h.nightly_min_cents * nights;
+        return { id: h.id, name: h.name, stars: h.stars, city: h.city, address: h.address, breakfast_included: !!h.breakfast_included, distance_km: h.distance_km, nightly_min_cents: h.nightly_min_cents, nightly_max_cents: h.nightly_max_cents, nights: nights, total_cents: total, fits_budget: budget === null ? null : total <= budget, latitude: h.latitude, longitude: h.longitude };
+      });
+    return [200, { city: q.city, checkin: start, checkout: end, nights: nights, budget_cents: budget, hotels: hotels }];
+  }
+
+  function calendar(q) {
+    var from = q.from, to = q.to;
+    return [200, {
+      from: from, to: to,
+      trips: D.trips.filter(function (t) { return t.end_date >= from && t.start_date <= to; }),
+      events: D.events.filter(function (e) { return inRange(e.starts_at, from, to); }),
+      deadlines: D.budgets.filter(function (b) { return b.deadline && b.deadline >= from && b.deadline <= to; })
+        .map(function (b) { return { id: b.id, deadline: b.deadline, status: b.status, destination: b.trip_destination }; })
+    }];
+  }
+
+  function handle(method, path, q, body) {
+    var m;
+    if (path === '/auth/me') return currentUser() ? [200, { user: currentUser() }] : fail(401, 'Faça login para continuar.');
+    if (path === '/auth/login' && method === 'POST') {
+      var user = D.users.find(function (u) { return u.email === String(body.email || '').toLowerCase(); });
+      if (!user || body.password !== D.passwords) return fail(401, 'E-mail ou senha inválidos.');
+      session = { id: user.id };
+      return [200, { user: user }];
+    }
+    if (path === '/auth/logout') { session = null; return [200, { ok: true }]; }
+    if (!currentUser()) return fail(401, 'Faça login para continuar.');
+
+    if (path === '/settings') return [200, D.settings];
+    if (path === '/dashboard') return [200, dashboard()];
+    if (path === '/users') return method === 'GET' ? [200, D.users] : [201, { id: nextId++, name: body.name, email: body.email, role: body.role, role_label: body.role }];
+    if (path === '/audit') return [200, D.audit];
+    if (path === '/hotels/compare') return hotelsCompare(q);
+    if (path === '/calendar') return calendar(q);
+    if (/^\/exports\//.test(path)) return fail(422, 'Exportação de planilha indisponível no protótipo estático.');
+
+    if (path === '/trips') return method === 'GET' ? [200, D.trips] : [201, Object.assign({ id: nextId++ }, body)];
+    if ((m = /^\/trips\/(\d+)$/.exec(path))) {
+      if (method === 'GET') return D.tripDetail[m[1]] ? [200, D.tripDetail[m[1]]] : fail(404, 'Viagem não encontrada.');
+      if (method === 'DELETE') return [204];
+      return [200, D.tripDetail[m[1]]];
+    }
+
+    if (path === '/expenses') {
+      if (method === 'GET') {
+        var list = D.expenses.filter(function (e) {
+          return (!q.trip_id || String(e.trip_id) === String(q.trip_id)) && (!q.category || e.category === q.category)
+            && (!q.supplier_id || String(e.supplier_id) === String(q.supplier_id)) && (!q.status || e.status === q.status)
+            && inRange(e.expense_date, q.from, q.to);
+        });
+        return [200, list];
+      }
+      return [201, { id: nextId++, status: 'ok', warnings: [] }];
+    }
+    if ((m = /^\/expenses\/(\d+)$/.exec(path))) {
+      if (method === 'DELETE') return [204];
+      var ex = byId(D.expenses, m[1]);
+      return ex ? [200, ex] : fail(404, 'Despesa não encontrada.');
+    }
+    if (path === '/expenses/totals') return [200, { total_cents: 0, count: 0, by_category: {}, by_month: {} }];
+
+    if (path === '/limits') return method === 'GET' ? [200, D.limits] : [201, Object.assign({ id: nextId++ }, body)];
+    if (path === '/limits/usage') return [200, D.usage[q.trip_id] || []];
+    if ((m = /^\/limits\/(\d+)$/.exec(path))) return method === 'DELETE' ? [204] : [200, body];
+
+    if (path === '/budgets') {
+      if (method === 'GET') return [200, D.budgets.filter(function (b) { return (!q.trip_id || String(b.trip_id) === String(q.trip_id)) && (!q.status || b.status === q.status); })];
+      return [201, { id: nextId++, status: 'draft' }];
+    }
+    if ((m = /^\/budgets\/(\d+)\/transition$/.exec(path))) {
+      var bd = D.budgetDetail[m[1]];
+      if (!bd) return fail(404, 'Orçamento não encontrado.');
+      if ((BUDGET_TRANSITIONS[bd.status] || []).indexOf(body.to) < 0) return fail(422, 'Transição não permitida neste protótipo.');
+      bd.events.push({ id: nextId++, from_status: bd.status, to_status: body.to, user_name: currentUser().name, comment: body.comment || null, created_at: new Date().toISOString().slice(0, 16).replace('T', ' ') });
+      bd.status = body.to; bd.status_label = BUDGET_LABELS[body.to];
+      bd.allowed_transitions = BUDGET_TRANSITIONS[body.to];
+      var row = byId(D.budgets, m[1]); if (row) { row.status = body.to; row.status_label = BUDGET_LABELS[body.to]; }
+      return [200, bd];
+    }
+    if ((m = /^\/budgets\/(\d+)\/items$/.exec(path))) return [200, D.budgetDetail[m[1]] || {}];
+    if ((m = /^\/budgets\/(\d+)$/.exec(path))) return D.budgetDetail[m[1]] ? [200, D.budgetDetail[m[1]]] : fail(404, 'Orçamento não encontrado.');
+
+    if (path === '/suppliers') return method === 'GET' ? [200, D.suppliers] : [201, Object.assign({ id: nextId++ }, body)];
+    if (path === '/suppliers/geocode') return [200, { found: false, message: 'Geocodificação indisponível no protótipo. Informe as coordenadas manualmente.' }];
+    if ((m = /^\/suppliers\/(\d+)$/.exec(path))) {
+      if (method === 'DELETE') return [204];
+      if (method === 'GET') return D.supplierDetail[m[1]] ? [200, D.supplierDetail[m[1]]] : fail(404, 'Fornecedor não encontrado.');
+      return [200, body];
+    }
+
+    if (path === '/invoices') return method === 'GET' ? [200, D.invoices] : [201, { invoice: { id: nextId++ }, warnings: [] }];
+    if (path === '/invoices/validate') return [200, { valid: true, errors: {}, warnings: [] }];
+    if ((m = /^\/invoices\/(\d+)$/.exec(path))) {
+      if (method === 'DELETE') return [204];
+      var inv = byId(D.invoices, m[1]);
+      return inv ? [200, inv] : fail(404, 'Nota fiscal não encontrada.');
+    }
+
+    if (path === '/requests') return method === 'GET' ? [200, D.requests.filter(function (r) { return !q.status || r.status === q.status; })] : [201, { id: nextId++ }];
+    if (path === '/requests/validate') return [200, { valid: true, missing: [], errors: {} }];
+    if ((m = /^\/requests\/(\d+)\/decision$/.exec(path))) {
+      var rq = D.requestDetail[m[1]];
+      if (!rq) return fail(404, 'Pedido não encontrado.');
+      rq.status = body.decision; rq.decision_comment = body.comment || null;
+      var rrow = byId(D.requests, m[1]); if (rrow) rrow.status = body.decision;
+      return [200, rq];
+    }
+    if ((m = /^\/requests\/(\d+)\/expense$/.exec(path))) return [201, { request: D.requestDetail[m[1]], expense: { id: nextId++ } }];
+    if ((m = /^\/requests\/(\d+)$/.exec(path))) return D.requestDetail[m[1]] ? [200, D.requestDetail[m[1]]] : fail(404, 'Pedido não encontrado.');
+
+    if (path === '/events') {
+      if (method === 'GET') return [200, D.events.filter(function (e) { return (!q.from || e.starts_at.slice(0, 10) >= q.from) && (!q.to || e.starts_at.slice(0, 10) <= q.to); })];
+      return [201, Object.assign({ id: nextId++ }, body)];
+    }
+    if ((m = /^\/events\/(\d+)$/.exec(path))) return method === 'DELETE' ? [204] : [200, body];
+
+    return fail(404, 'Rota não encontrada no protótipo.');
+  }
+
+  window.fetch = function (input, init) {
+    var url = typeof input === 'string' ? input : (input && input.url) || '';
+    if (url.indexOf('/api/') !== 0 && url !== '/api') return originalFetch(input, init);
+    var rest = url.slice(4);
+    var qi = rest.indexOf('?');
+    var path = qi >= 0 ? rest.slice(0, qi) : rest;
+    var q = qi >= 0 ? Object.fromEntries(new URLSearchParams(rest.slice(qi + 1))) : {};
+    var method = ((init && init.method) || 'GET').toUpperCase();
+    var result = handle(method, path, q, parseBody(init && init.body));
+    return Promise.resolve(respond(result[0], result[1]));
+  };
+})();
+
+;
+/* Core of the single-page UI: API client, DOM helpers, forms, routing, login, navigation.
+   Views are registered on window.Views by views.js and views-more.js. */
+(function () {
+  'use strict';
+
+  const state = { user: null, settings: null, cleanup: null };
+  const views = {};
+  window.Views = views;
+
+  const ROLE_LABELS = { admin: 'Administrador', requester: 'Solicitante', approver: 'Aprovador' };
+  const CATEGORY_LABELS = { transport: 'Transporte', lodging: 'Hospedagem', food: 'Alimentação', fuel: 'Combustível', tolls: 'Pedágios', other: 'Outros' };
+  const CATEGORY_OPTIONS = Object.entries(CATEGORY_LABELS);
+  const PAYMENT_OPTIONS = [['cartao_corporativo', 'Cartão corporativo'], ['pix', 'Pix'], ['dinheiro', 'Dinheiro'], ['reembolso', 'Reembolso'], ['boleto', 'Boleto'], ['outro', 'Outro']];
+  const SUPPLIER_TYPES = [['hotel', 'Hotel'], ['airline', 'Companhia aérea'], ['restaurant', 'Restaurante'], ['transport', 'Transporte'], ['other', 'Outro']];
+  const SUPPLIER_TYPE_LABELS = Object.fromEntries(SUPPLIER_TYPES);
+  const TRIP_STATUS = [['planned', 'Planejada'], ['ongoing', 'Em andamento'], ['done', 'Concluída']];
+  const TRIP_STATUS_LABELS = Object.fromEntries(TRIP_STATUS);
+  const BUDGET_STATUS_LABELS = { draft: 'Rascunho', submitted: 'Enviado', under_review: 'Em análise', approved: 'Aprovado', rejected: 'Rejeitado', changes_requested: 'Ajustes solicitados' };
+  const BUDGET_BADGE = { draft: '', submitted: 'warn', under_review: 'warn', approved: 'ok', rejected: 'bad', changes_requested: 'warn' };
+  const REQUEST_STATUS_LABELS = { submitted: 'Aguardando', approved: 'Aprovado', rejected: 'Rejeitado' };
+  const INVOICE_STATUS_LABELS = { pendente: 'Pendente', validada: 'Validada', cancelada: 'Cancelada' };
+  const EVENT_KIND = [['meeting', 'Reunião'], ['visit', 'Visita'], ['travel_leg', 'Trecho de viagem'], ['other', 'Outro']];
+  const EVENT_KIND_LABELS = Object.fromEntries(EVENT_KIND);
+  const PERIOD_OPTIONS = [['daily', 'Diário'], ['weekly', 'Semanal'], ['monthly', 'Mensal'], ['total', 'Total (por viagem/geral)']];
+  const PERIOD_LABELS = Object.fromEntries(PERIOD_OPTIONS);
+  const ITEM_TYPE_OPTIONS = [['meal', 'Refeição'], ['lodging', 'Hospedagem']];
+
+  const UI = {
+    state, views, ROLE_LABELS, CATEGORY_LABELS, CATEGORY_OPTIONS, PAYMENT_OPTIONS, SUPPLIER_TYPES, SUPPLIER_TYPE_LABELS,
+    TRIP_STATUS, TRIP_STATUS_LABELS, BUDGET_STATUS_LABELS, BUDGET_BADGE, REQUEST_STATUS_LABELS, INVOICE_STATUS_LABELS,
+    EVENT_KIND, EVENT_KIND_LABELS, PERIOD_OPTIONS, PERIOD_LABELS, ITEM_TYPE_OPTIONS,
+  };
+  window.UI = UI;
+
+  // ---- DOM helper (no innerHTML: text is always escaped) ----
+  function h(tag, props, ...children) {
+    const node = document.createElement(tag);
+    if (props) {
+      for (const [key, value] of Object.entries(props)) {
+        if (value === null || value === undefined || value === false) continue;
+        if (key === 'class') node.className = value;
+        else if (key.startsWith('on') && typeof value === 'function') node.addEventListener(key.slice(2), value);
+        else if (key === 'value' || key === 'checked' || key === 'selected') node[key] = value;
+        else if (key === 'dataset') Object.assign(node.dataset, value);
+        else if (value === true) node.setAttribute(key, '');
+        else node.setAttribute(key, String(value));
+      }
+    }
+    appendChildren(node, children);
+    return node;
+  }
+  function appendChildren(node, children) {
+    for (const child of children.flat(Infinity)) {
+      if (child === null || child === undefined || child === false) continue;
+      node.appendChild(child instanceof Node ? child : document.createTextNode(String(child)));
+    }
+  }
+
+  // ---- Formatting ----
+  function rateOf(currency) {
+    const row = (state.settings?.rates || []).find((r) => r.currency === currency);
+    return row ? row.rate_to_brl : 1;
+  }
+  /** Shows a BRL cents amount in the display currency configured by the admin. */
+  function money(cents, { from = 'BRL' } = {}) {
+    const display = state.settings?.display_currency || 'BRL';
+    let value = (cents || 0) / 100;
+    if (from !== 'BRL') {
+      return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: from }).format(value);
+    }
+    if (display !== 'BRL') value = value / rateOf(display);
+    return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: display }).format(value);
+  }
+  function date(iso) {
+    if (!iso) return '—';
+    const [y, m, d] = String(iso).slice(0, 10).split('-');
+    return `${d}/${m}/${y}`;
+  }
+  function dateTime(text) {
+    if (!text) return '—';
+    const [d, t] = String(text).split('T');
+    return `${date(d)} ${t || ''}`.trim();
+  }
+  const percent = (value) => `${Math.round(value || 0)}%`;
+
+  // ---- API client ----
+  async function api(method, url, body) {
+    const options = { method, credentials: 'same-origin', headers: {} };
+    if (body instanceof FormData || hasFile(body)) {
+      options.body = toFormData(body);
+    } else if (body !== undefined) {
+      options.headers['Content-Type'] = 'application/json';
+      options.body = JSON.stringify(body);
+    }
+    const res = await fetchOrExplain(`/api${url}`, options);
+    if (res.status === 204) return null;
+    const contentType = res.headers.get('content-type') || '';
+    const data = contentType.includes('application/json') ? await res.json() : null;
+    if (!res.ok) {
+      const err = new Error(data?.error || 'Não foi possível concluir a ação.');
+      err.status = res.status;
+      err.details = data || {};
+      throw err;
+    }
+    return data;
+  }
+  /** fetch() that turns network failures ("Failed to fetch") into a readable pt-BR message. */
+  async function fetchOrExplain(url, options) {
+    try {
+      const res = await fetch(url, options);
+      setOffline(false);
+      return res;
+    } catch {
+      setOffline(true);
+      throw new Error('Não foi possível conectar ao servidor. Verifique se o sistema está em execução (npm start) e tente novamente.');
+    }
+  }
+
+  /** Persistent banner while the server is unreachable; retries every 5 s and reloads the view when back. */
+  let offlineTimer = null;
+  function setOffline(isOffline) {
+    let banner = document.getElementById('offline-banner');
+    if (!isOffline) {
+      if (banner) banner.remove();
+      if (offlineTimer) { clearInterval(offlineTimer); offlineTimer = null; }
+      return;
+    }
+    if (banner) return;
+    banner = h('div', { id: 'offline-banner', class: 'alert', role: 'alert' },
+      'Sem conexão com o servidor. Verifique se o sistema está em execução (npm start). ',
+      h('button', { type: 'button', class: 'btn btn-secondary btn-small', onclick: () => retryOnline() }, 'Tentar novamente'));
+    banner.style.cssText = 'position:fixed;left:16px;right:16px;bottom:16px;z-index:70;margin:0';
+    document.body.appendChild(banner);
+    if (!offlineTimer) offlineTimer = setInterval(retryOnline, 5000);
+  }
+  async function retryOnline() {
+    try {
+      const res = await fetch('/api/settings', { credentials: 'same-origin' });
+      if (res.ok) { setOffline(false); UI.refresh(); }
+    } catch { /* still offline */ }
+  }
+  function hasFile(body) {
+    return body && typeof body === 'object' && Object.values(body).some((v) => v instanceof File);
+  }
+  function toFormData(body) {
+    if (body instanceof FormData) return body;
+    const fd = new FormData();
+    for (const [key, value] of Object.entries(body)) {
+      if (value === undefined || value === null) continue;
+      if (typeof value === 'object' && !(value instanceof File)) fd.append(key, JSON.stringify(value));
+      else fd.append(key, value);
+    }
+    return fd;
+  }
+  /** Downloads an .xlsx export with the current session. */
+  async function download(name, params = {}) {
+    const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v)).toString();
+    const res = await fetchOrExplain(`/api/exports/${name}${qs ? `?${qs}` : ''}`, { credentials: 'same-origin' });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      throw new Error(data.error || 'Falha ao gerar a planilha.');
+    }
+    const blob = await res.blob();
+    const disposition = res.headers.get('content-disposition') || '';
+    const match = /filename="([^"]+)"/.exec(disposition);
+    const a = h('a', { href: URL.createObjectURL(blob), download: match ? match[1] : 'exportacao.xlsx' });
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    toast('Planilha gerada.', 'success');
+  }
+
+  // ---- Feedback ----
+  function toast(message, kind = 'info') {
+    const box = document.getElementById('toasts');
+    const node = h('div', { class: `toast ${kind === 'error' ? 'error' : kind === 'success' ? 'success' : ''}` }, message);
+    box.appendChild(node);
+    setTimeout(() => node.remove(), kind === 'error' ? 7000 : 4000);
+  }
+  function alertBox(messages, kind = 'error') {
+    const list = Array.isArray(messages) ? messages : [messages];
+    return h('div', { class: `alert ${kind === 'warn' ? 'warn' : kind === 'ok' ? 'ok' : ''}`, role: kind === 'error' ? 'alert' : 'status' },
+      list.length > 1 ? h('ul', null, list.map((m) => h('li', null, m))) : list[0]);
+  }
+  const errorMessage = (err) => err?.message || 'Erro inesperado.';
+
+  // ---- Forms ----
+  let uid = 0;
+  /**
+   * Builds a labelled form.
+   * field: { name, label, type, options, required, value, hint, step, min, max, full, rows, accept, placeholder, show }
+   * types: text, email, password, number, money, date, datetime, select, textarea, checkbox, file, hidden-free
+   * Returns { form, errors(map), setErrors(fn), values() }.
+   */
+  function buildForm({ fields, submitLabel = 'Salvar', onSubmit, validate, extraButtons = [], extraNodes = [], extraValues = null, id = `form${++uid}` }) {
+    const inputs = {};
+    const errorNodes = {};
+    const summary = h('div', { class: 'form-summary', role: 'alert' });
+    const groups = {};
+
+    const fieldNodes = fields.map((f) => {
+      const fid = `${id}-${f.name}`;
+      const input = makeInput(f, fid);
+      inputs[f.name] = input;
+      const err = h('span', { class: 'error', id: `${fid}-err` });
+      errorNodes[f.name] = err;
+      if (f.hint) input.setAttribute('aria-describedby', `${fid}-hint ${fid}-err`);
+      else input.setAttribute('aria-describedby', `${fid}-err`);
+      const label = f.type === 'checkbox'
+        ? h('label', { class: 'checkbox-label' }, input, ` ${f.label}`)
+        : h('label', { for: fid }, f.label, f.required ? h('span', { class: 'sr-only' }, ' (obrigatório)') : null, f.required ? ' *' : null);
+      const wrapper = h('div', { class: `field${f.full ? ' full' : ''}`, dataset: { field: f.name } },
+        label,
+        f.type !== 'checkbox' ? input : null,
+        f.hint ? h('span', { class: 'hint', id: `${fid}-hint` }, f.hint) : null,
+        err);
+      if (f.show) groups[f.name] = wrapper;
+      return wrapper;
+    });
+
+    const form = h('form', { class: 'form', novalidate: true, id, onsubmit: async (event) => {
+      event.preventDefault();
+      clearErrors();
+      const values = readValues();
+      const problems = collectProblems(values);
+      if (Object.keys(problems).length) {
+        showErrors(problems);
+        const first = Object.keys(problems)[0];
+        inputs[first]?.focus();
+        summary.replaceChildren(alertBox(['Revise os campos destacados.', ...Object.values(problems)]));
+        return;
+      }
+      const submitBtn = form.querySelector('[type=submit]');
+      if (submitBtn) submitBtn.disabled = true;
+      try {
+        await onSubmit(values, { reset: () => form.reset(), form });
+      } catch (err) {
+        const details = err.details?.errors || {};
+        if (Object.keys(details).length) showErrors(details);
+        summary.replaceChildren(alertBox(errorMessage(err)));
+        if (Object.keys(details)[0]) inputs[Object.keys(details)[0]]?.focus?.();
+      } finally {
+        if (submitBtn) submitBtn.disabled = false;
+      }
+    } }, summary, ...fieldNodes, ...extraNodes,
+    h('div', { class: 'form-actions' },
+      h('button', { type: 'submit', class: 'btn' }, submitLabel),
+      ...extraButtons));
+
+    function readValues() {
+      const out = {};
+      for (const f of fields) {
+        const input = inputs[f.name];
+        if (f.type === 'checkbox') out[f.name] = input.checked;
+        else if (f.type === 'file') out[f.name] = input.files && input.files[0] ? input.files[0] : undefined;
+        else out[f.name] = input.value.trim() === '' ? undefined : input.value.trim();
+      }
+      return extraValues ? { ...out, ...extraValues() } : out;
+    }
+    function collectProblems(values) {
+      const problems = {};
+      for (const f of fields) {
+        if (f.show && !f.show(values)) continue;
+        const v = values[f.name];
+        if (f.required && (v === undefined || v === '' || v === false)) problems[f.name] = `${f.label} é obrigatório.`;
+        else if (v !== undefined && f.type === 'money' && !parseMoneyText(v)) problems[f.name] = `${f.label}: informe um valor válido (ex.: 1.234,56).`;
+        else if (v !== undefined && f.type === 'email' && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)) problems[f.name] = 'Informe um e-mail válido.';
+        else if (v !== undefined && f.type === 'date' && !/^\d{4}-\d{2}-\d{2}$/.test(v)) problems[f.name] = `${f.label}: informe uma data válida.`;
+        else if (v !== undefined && f.type === 'number' && Number.isNaN(Number(v))) problems[f.name] = `${f.label}: informe um número.`;
+      }
+      if (validate) Object.assign(problems, validate(values) || {});
+      return problems;
+    }
+    function showErrors(map) {
+      for (const [name, message] of Object.entries(map)) {
+        const node = errorNodes[name];
+        if (node) node.textContent = message;
+        inputs[name]?.setAttribute?.('aria-invalid', 'true');
+      }
+    }
+    function clearErrors() {
+      summary.replaceChildren();
+      for (const node of Object.values(errorNodes)) node.textContent = '';
+      for (const input of Object.values(inputs)) input.removeAttribute?.('aria-invalid');
+    }
+    // Show/hide conditional groups when their controlling value changes.
+    form.addEventListener('change', () => {
+      const values = readValues();
+      for (const f of fields) if (f.show && groups[f.name]) groups[f.name].hidden = !f.show(values);
+    });
+    form.addEventListener('input', () => {
+      const values = readValues();
+      for (const f of fields) if (f.show && groups[f.name]) groups[f.name].hidden = !f.show(values);
+    });
+    // Initial visibility
+    const initial = readValues();
+    for (const f of fields) if (f.show && groups[f.name]) groups[f.name].hidden = !f.show(initial);
+
+    return { form, inputs, setErrors: showErrors, clearErrors, values: readValues, summary };
+  }
+
+  function makeInput(f, fid) {
+    const common = { id: fid, name: f.name, required: !!f.required, placeholder: f.placeholder };
+    if (f.type === 'select') {
+      const opts = f.options || [];
+      const select = h('select', { ...common }, opts.map(([v, l]) => h('option', { value: v, selected: String(f.value ?? '') === String(v) }, l)));
+      if (f.placeholder !== undefined && !opts.some(([v]) => v === '')) select.prepend(h('option', { value: '', selected: !f.value }, f.placeholder));
+      return select;
+    }
+    if (f.type === 'textarea') return h('textarea', { ...common, rows: f.rows || 3 }, f.value ?? '');
+    if (f.type === 'checkbox') return h('input', { type: 'checkbox', id: fid, name: f.name, checked: !!f.value });
+    if (f.type === 'file') return h('input', { type: 'file', id: fid, name: f.name, accept: f.accept || '.pdf,.jpg,.jpeg,.png' });
+    const type = { money: 'text', datetime: 'datetime-local', email: 'email', password: 'password', date: 'date', number: 'number' }[f.type] || 'text';
+    const input = h('input', { ...common, type, inputmode: f.type === 'money' ? 'decimal' : undefined, step: f.step, min: f.min, max: f.max, autocomplete: f.type === 'password' ? 'current-password' : undefined });
+    input.value = f.value === undefined || f.value === null ? '' : String(f.value);
+    return input;
+  }
+
+  /** Parses "1.234,56" or "1234.5" to a number of reais. Returns null when invalid. */
+  function parseMoneyText(text) {
+    if (text === undefined || text === null || text === '') return null;
+    let s = String(text).replace(/\s|R\$/g, '');
+    if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.');
+    if (!/^-?\d+(\.\d+)?$/.test(s)) return null;
+    return Number(s);
+  }
+
+  // ---- Generic table ----
+  /** columns: [{ label, render(row), num?: bool }] */
+  function table(columns, rows, { empty = 'Nenhum registro encontrado.', caption, foot } = {}) {
+    const thead = h('thead', null, h('tr', null, columns.map((c) => h('th', { scope: 'col', class: c.num ? 'num' : '' }, c.label))));
+    const tbody = h('tbody', null, rows.length ? rows.map((row) => h('tr', null, columns.map((c) => h('td', { class: c.num ? 'num' : '' }, c.render(row))))) : h('tr', null, h('td', { colspan: columns.length, class: 'muted' }, empty)));
+    return h('div', { class: 'table-wrap' }, h('table', null, caption ? h('caption', { class: 'sr-only' }, caption) : null, thead, tbody, foot ? h('tfoot', null, h('tr', null, foot)) : null));
+  }
+
+  function progress(percentValue) {
+    const value = Math.max(0, percentValue || 0);
+    return h('div', { class: 'progress', role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': Math.min(100, Math.round(value)), 'aria-label': `${Math.round(value)}% utilizado` },
+      h('span', { class: value > 100 ? 'over' : '', style: `width:${Math.min(100, value)}%` }));
+  }
+
+  function badge(text, kind = '') {
+    return h('span', { class: `badge ${kind}` }, text);
+  }
+
+  function pageTitle(title, extra) {
+    return h('div', { class: 'row' }, h('h1', { tabindex: -1, id: 'page-title' }, title), extra || null);
+  }
+
+  // ---- Routing ----
+  const routes = [];
+  function route(pattern, handler, { roles = null } = {}) {
+    const names = [];
+    const regex = new RegExp(`^${pattern.replace(/:([a-zA-Z]+)/g, (_, n) => { names.push(n); return '([^/]+)'; })}$`);
+    routes.push({ regex, names, handler, roles });
+  }
+  window.UIRoute = route;
+
+  function currentPath() {
+    const raw = location.hash.replace(/^#/, '') || '/inicio';
+    return raw.startsWith('/') ? raw : `/${raw}`;
+  }
+
+  async function renderRoute() {
+    const main = document.getElementById('main');
+    if (!state.user) return renderLogin();
+    const [path, query = ''] = currentPath().split('?');
+    if (path === '/login') { location.hash = '#/inicio'; return; }
+    let matched = null;
+    for (const r of routes) {
+      const m = r.regex.exec(path);
+      if (m) {
+        const params = {};
+        r.names.forEach((n, i) => { params[n] = decodeURIComponent(m[i + 1]); });
+        matched = { ...r, params };
+        break;
+      }
+    }
+    if (!matched) matched = { handler: views.notFound, params: {} };
+    if (matched.roles && !matched.roles.includes(state.user.role)) {
+      matched = { handler: views.forbidden, params: {} };
+    }
+    if (typeof state.cleanup === 'function') {
+      try { state.cleanup(); } catch { /* ignore */ }
+      state.cleanup = null;
+    }
+    updateNav(path);
+    main.replaceChildren(h('p', { class: 'muted', role: 'status' }, 'Carregando...'));
+    try {
+      const node = await matched.handler(matched.params, { path, query });
+      const crumb = state.crumb ? h('div', { class: 'crumb' }, state.crumb) : null;
+      main.replaceChildren(crumb, node);
+    } catch (err) {
+      main.replaceChildren(h('div', { class: 'card' }, alertBox(errorMessage(err)), h('p', null, h('a', { href: '#/inicio' }, 'Voltar ao início'))));
+    }
+    const title = main.querySelector('h1');
+    if (title) title.focus({ preventScroll: false });
+    else main.focus();
+    window.scrollTo(0, 0);
+  }
+
+  // Sidebar groups (same pages as before, now grouped like the prototype's menu).
+  const NAV_GROUPS = [
+    { title: 'Principal', items: [
+      ['#/inicio', 'Início'], ['#/viagens', 'Viagens'], ['#/orcamentos', 'Orçamentos'], ['#/pedidos', 'Pedidos'],
+      ['#/notas', 'Notas fiscais'], ['#/fornecedores', 'Fornecedores'], ['#/mapa', 'Mapa'], ['#/hoteis', 'Hotéis'],
+    ] },
+    { title: 'Agenda', items: [['#/agenda', 'Agenda'], ['#/agenda/semana', 'Semana'], ['#/calendario', 'Calendário']] },
+    { title: 'Gestão', items: [
+      ['#/relatorios', 'Relatórios'],
+      ['#/limites', 'Limites', ['admin']], ['#/auditoria', 'Auditoria', ['admin']], ['#/configuracoes', 'Configurações', ['admin']],
+    ] },
+  ];
+  state.crumb = null;
+  function updateNav(path) {
+    const nav = document.getElementById('nav');
+    const children = [];
+    state.crumb = null;
+    for (const group of NAV_GROUPS) {
+      const items = group.items.filter(([, , roles]) => !roles || roles.includes(state.user.role));
+      if (!items.length) continue;
+      children.push(h('div', { class: 'nav-group' }, group.title));
+      for (const [href, label] of items) {
+        const target = href.replace(/^#/, '');
+        const isCurrent = path === target || (target !== '/inicio' && target !== '/agenda' && path.startsWith(`${target}/`));
+        if (isCurrent) state.crumb = `${group.title} › ${label}`;
+        children.push(h('a', { href, ...(isCurrent ? { 'aria-current': 'page' } : {}) }, label));
+      }
+    }
+    nav.replaceChildren(...children);
+    document.getElementById('user-label').textContent = `${state.user.name} (${ROLE_LABELS[state.user.role]})`;
+  }
+
+  function renderLogin() {
+    document.getElementById('topbar').hidden = true;
+    const main = document.getElementById('main');
+    const { form } = buildForm({
+      id: 'login',
+      submitLabel: 'Entrar',
+      fields: [
+        { name: 'email', label: 'E-mail', type: 'email', required: true, full: true, placeholder: 'seu.nome@empresa.local' },
+        { name: 'password', label: 'Senha', type: 'password', required: true, full: true },
+      ],
+      onSubmit: async (values) => {
+        const data = await api('POST', '/auth/login', values);
+        state.user = data.user;
+        state.settings = await api('GET', '/settings');
+        document.getElementById('topbar').hidden = false;
+        location.hash = '#/inicio';
+        renderRoute();
+      },
+    });
+    main.replaceChildren(h('section', { class: 'card login' },
+      h('h1', { tabindex: -1, id: 'page-title' }, 'Entrar'),
+      h('p', { class: 'muted' }, 'Use seu e-mail corporativo e a senha fornecida pelo administrador.'),
+      form,
+      h('details', { class: 'hint-box' }, h('summary', null, 'Usuários de demonstração'),
+        h('p', { class: 'muted' }, 'Administrador: admin@empresa.local · Solicitante: solicitante@empresa.local · Aprovador: aprovador@empresa.local'),
+        h('p', { class: 'muted' }, 'Senha de todos: Senha@123'))));
+    main.querySelector('input')?.focus();
+  }
+
+  document.getElementById('logout').addEventListener('click', async () => {
+    await api('POST', '/auth/logout').catch(() => {});
+    state.user = null;
+    state.settings = null;
+    location.hash = '#/inicio';
+    renderRoute();
+  });
+
+  // ---- Shared helpers for views ----
+  Object.assign(UI, { h, api, money, date, dateTime, percent, table, progress, badge, pageTitle, buildForm, toast, alertBox, errorMessage, download, parseMoneyText, route });
+  UI.setState = (patch) => Object.assign(state, patch);
+  UI.getUser = () => state.user;
+  UI.refreshSettings = async () => { state.settings = await api('GET', '/settings'); };
+  UI.setCleanup = (fn) => { state.cleanup = fn; };
+  UI.navigate = (hash) => { location.hash = hash; };
+  /** Re-renders the current route (used after saving). */
+  UI.refresh = () => window.dispatchEvent(new Event('hashchange'));
+
+  // ---- Mobile menu toggle ----
+  const navToggle = document.getElementById('nav-toggle');
+  navToggle.addEventListener('click', () => {
+    const nav = document.getElementById('nav');
+    const open = nav.classList.toggle('open');
+    navToggle.setAttribute('aria-expanded', String(open));
+  });
+  document.getElementById('nav').addEventListener('click', (event) => {
+    if (event.target.closest('a')) {
+      document.getElementById('nav').classList.remove('open');
+      navToggle.setAttribute('aria-expanded', 'false');
+    }
+  });
+
+  // ---- Boot ----
+  window.addEventListener('hashchange', renderRoute);
+  (async function boot() {
+    try {
+      const me = await api('GET', '/auth/me');
+      state.user = me.user;
+      state.settings = await api('GET', '/settings');
+      document.getElementById('topbar').hidden = false;
+    } catch {
+      state.user = null;
+    }
+    if (!location.hash) location.hash = '#/inicio';
+    renderRoute();
+  })();
+})();
+
+;
+/* Views: dashboard, trips and expenses, budgets (approval workflow), spending limits. */
+(function () {
+  'use strict';
+  const U = window.UI;
+  const { h, api, money, date, table, progress, badge, pageTitle, buildForm, toast, alertBox, errorMessage, download } = U;
+  const user = () => U.getUser();
+  const isRequester = () => ['admin', 'requester'].includes(user().role);
+  const isApprover = () => ['admin', 'approver'].includes(user().role);
+  const isAdmin = () => user().role === 'admin';
+  const route = U.route;
+
+  /** Editable list of rows (budget lines, request items). columns: [{name,label,type,options,placeholder}] */
+  function dynamicRows({ columns, initial = [], addLabel = 'Adicionar linha', legend, minRows = 1 }) {
+    const body = h('div', { class: 'items-editor' });
+    const rows = [];
+    let counter = 0;
+    function addRow(values = {}) {
+      const id = `row${++counter}`;
+      const inputs = {};
+      const cells = columns.map((c) => {
+        const fid = `${id}-${c.name}`;
+        let control;
+        if (c.type === 'select') {
+          control = h('select', { id: fid }, c.options.map(([v, l]) => h('option', { value: v, selected: String(values[c.name] ?? c.options[0][0]) === String(v) }, l)));
+        } else {
+          control = h('input', { id: fid, type: c.type === 'number' ? 'number' : 'text', inputmode: c.type === 'money' ? 'decimal' : undefined, min: c.type === 'number' ? 1 : undefined, value: values[c.name] ?? '', placeholder: c.placeholder || '' });
+        }
+        inputs[c.name] = control;
+        return h('div', { class: 'field' }, h('label', { for: fid }, c.label), control);
+      });
+      const remove = h('button', { type: 'button', class: 'btn btn-secondary btn-small', onclick: () => {
+        if (rows.length <= minRows) return U.toast('É necessário manter pelo menos uma linha.', 'error');
+        const idx = rows.findIndex((r) => r.node === node);
+        rows.splice(idx, 1);
+        node.remove();
+      } }, 'Remover');
+      const node = h('div', { class: 'item-row' }, cells, h('div', { class: 'field' }, h('span', { class: 'hint' }, ' '), remove));
+      rows.push({ node, inputs });
+      body.appendChild(node);
+    }
+    initial.forEach((r) => addRow(r));
+    if (!initial.length) addRow();
+    const add = h('button', { type: 'button', class: 'btn btn-secondary btn-small', onclick: () => addRow() }, addLabel);
+    const node = h('fieldset', null, h('legend', null, legend), body, h('div', { class: 'actions', style: 'margin-top:8px' }, add));
+    return {
+      node,
+      values: () => rows.map(({ inputs }) => Object.fromEntries(columns.map((c) => [c.name, inputs[c.name].value.trim()]))),
+    };
+  }
+
+  // ---- Notice for insufficient role ----
+  U.views.forbidden = async () => h('section', { class: 'card' }, h('h1', { tabindex: -1, id: 'page-title' }, 'Acesso negado'), h('p', null, 'Seu perfil não tem permissão para esta página.'));
+  U.views.notFound = async () => h('section', { class: 'card' }, h('h1', { tabindex: -1, id: 'page-title' }, 'Página não encontrada'), h('p', null, h('a', { href: '#/inicio' }, 'Voltar ao início')));
+
+  // ---- Dashboard ----
+  route('/inicio', async () => {
+    const d = await api('GET', '/dashboard');
+    const kpi = (label, value) => h('div', { class: 'kpi' }, h('div', { class: 'value' }, value), h('div', { class: 'label' }, label));
+    return h('section', null,
+      pageTitle('Início', h('span', { class: 'muted' }, `Olá, ${user().name}.`)),
+      h('div', { class: 'grid-cards' },
+        kpi('Viagens cadastradas', d.trips),
+        kpi('Viagens em andamento', d.ongoing_trips),
+        kpi('Total gasto (R$)', money(d.spent_cents)),
+        kpi('Despesas sinalizadas', d.flagged_expenses),
+        kpi('Orçamentos aguardando', d.budgets_pending),
+        kpi('Pedidos aguardando', d.requests_pending),
+        kpi('Notas pendentes', d.invoices_pending)),
+      h('div', { class: 'card' },
+        h('h2', null, 'Despesas recentes'),
+        table([
+          { label: 'Data', render: (e) => date(e.expense_date) },
+          { label: 'Viagem', render: (e) => e.trip_destination },
+          { label: 'Categoria', render: (e) => U.CATEGORY_LABELS[e.category] },
+          { label: 'Fornecedor', render: (e) => e.supplier_display_name || e.supplier_name || '—' },
+          { label: 'Valor (R$)', num: true, render: (e) => money(e.amount_brl_cents) },
+          { label: 'Situação', render: (e) => e.status === 'flagged' ? badge('Sinalizada', 'warn') : badge('OK', 'ok') },
+        ], d.recent_expenses, { empty: 'Nenhuma despesa lançada ainda.' })));
+  });
+
+  // ---- Trips ----
+  route('/viagens', async () => {
+    const trips = await api('GET', '/trips');
+    const columns = [
+      { label: 'Destino', render: (t) => h('a', { href: `#/viagens/${t.id}` }, t.destination) },
+      { label: 'Período', render: (t) => `${date(t.start_date)} a ${date(t.end_date)}` },
+      { label: 'Situação', render: (t) => U.TRIP_STATUS_LABELS[t.status] },
+      { label: 'Projeto', render: (t) => t.project || '—' },
+      { label: 'Centro de custo', render: (t) => t.cost_center },
+      { label: 'Gasto (R$)', num: true, render: (t) => money(t.spent_cents) },
+    ];
+    const createCard = isRequester() ? h('div', { class: 'card' }, h('h2', null, 'Nova viagem'), buildForm({
+      id: 'trip-new',
+      submitLabel: 'Criar viagem',
+      fields: [
+        { name: 'destination', label: 'Destino', required: true, placeholder: 'Ex.: São Paulo - SP' },
+        { name: 'city', label: 'Cidade', required: true },
+        { name: 'start_date', label: 'Data de início', type: 'date', required: true },
+        { name: 'end_date', label: 'Data de término', type: 'date', required: true },
+        { name: 'purpose', label: 'Finalidade', required: true, full: true },
+        { name: 'cost_center', label: 'Centro de custo', required: true, placeholder: 'Ex.: CC-100 Comercial' },
+        { name: 'project', label: 'Projeto' },
+        { name: 'status', label: 'Situação', type: 'select', options: U.TRIP_STATUS, value: 'planned' },
+      ],
+      validate: (v) => (v.start_date && v.end_date && v.end_date < v.start_date ? { end_date: 'A data de término deve ser após o início.' } : null),
+      onSubmit: async (values, { reset }) => {
+        const trip = await api('POST', '/trips', values);
+        toast('Viagem criada.', 'success');
+        U.navigate(`#/viagens/${trip.id}`);
+        void reset;
+      },
+    }).form) : null;
+    return h('section', null,
+      pageTitle('Viagens'),
+      h('div', { class: 'card' }, table(columns, trips, { empty: 'Nenhuma viagem cadastrada.' })),
+      createCard);
+  });
+
+  route('/viagens/:id', async ({ id }) => {
+    const trip = await api('GET', `/trips/${id}`);
+    const s = trip.summary;
+    const expenseRows = await api('GET', `/expenses?trip_id=${id}`);
+    const suppliers = await api('GET', '/suppliers');
+    const approvedRequests = await api('GET', `/requests?trip_id=${id}&status=approved`);
+
+    const budgetBlock = s.budget_cents !== null
+      ? h('div', null,
+        h('p', null, `Orçamento aprovado: ${money(s.budget_cents)} · Gasto: ${money(s.spent_cents)} · Saldo: ${money(s.remaining_cents)} (${s.percent}%)`),
+        progress(s.percent))
+      : h('p', { class: 'alert warn', role: 'status' }, 'Sem orçamento aprovado: esta viagem não possui teto de orçamento até a aprovação de um orçamento.');
+
+    const categoryRows = s.by_category.map((c) => ({ label: U.CATEGORY_LABELS[c.category], count: c.count, total: c.total_cents }));
+    const categoryTable = table([
+      { label: 'Categoria', render: (r) => r.label },
+      { label: 'Despesas', num: true, render: (r) => r.count },
+      { label: 'Total (R$)', num: true, render: (r) => money(r.total) },
+    ], categoryRows, { empty: 'Sem despesas lançadas.', foot: categoryRows.length ? [h('td', null, 'Total'), h('td', { class: 'num' }, s.expense_count), h('td', { class: 'num' }, money(s.spent_cents))] : null });
+
+    const usageTable = table([
+      { label: 'Regra', render: (u) => u.name },
+      { label: 'Período', render: (u) => U.PERIOD_LABELS[u.period] },
+      { label: 'Uso', render: (u) => h('div', null, progress(u.percent), h('span', { class: 'muted' }, `${money(u.spent_cents)} de ${money(u.limit_cents)} (${u.percent}%)`)) },
+      { label: 'Ação ao exceder', render: (u) => u.action === 'block' ? 'Bloqueia' : 'Sinaliza' },
+    ], s.usage, { empty: 'Nenhuma regra de limite aplicável.' });
+
+    const supplierOptions = [['', 'Não informado'], ...suppliers.map((sp) => [String(sp.id), `${sp.name} (${sp.city})`])];
+    const requestOptions = [['', 'Nenhum'], ...approvedRequests.map((r) => [String(r.id), `Pedido #${r.id} · ${r.item_type === 'meal' ? 'Refeição' : 'Hospedagem'} · ${money(r.estimated_cents)}`])];
+
+    const expenseTable = table([
+      { label: 'Data', render: (e) => date(e.expense_date) },
+      { label: 'Categoria', render: (e) => U.CATEGORY_LABELS[e.category] },
+      { label: 'Fornecedor', render: (e) => e.supplier_display_name || e.supplier_name || '—' },
+      { label: 'Pagamento', render: (e) => U.PAYMENT_OPTIONS.find(([v]) => v === e.payment_method)?.[1] || e.payment_method },
+      { label: 'Valor original', num: true, render: (e) => e.currency === 'BRL' ? '—' : money(e.amount_cents, { from: e.currency }) },
+      { label: 'Valor (R$)', num: true, render: (e) => money(e.amount_brl_cents) },
+      { label: 'Situação', render: (e) => e.status === 'flagged'
+        ? h('div', null, badge('Sinalizada', 'warn'), h('div', { class: 'muted', style: 'font-size:.8rem' }, e.warnings.join(' ')))
+        : badge('OK', 'ok') },
+      { label: 'Comprovante', render: (e) => e.receipt_path ? h('a', { href: `/api/expenses/${e.id}/receipt` }, e.receipt_name || 'Abrir') : '—' },
+      { label: 'Ações', render: (e) => (isAdmin() || e.created_by === user().id)
+        ? h('button', { type: 'button', class: 'btn btn-danger btn-small', onclick: async () => {
+          if (!window.confirm('Excluir esta despesa? Esta ação fica registrada na auditoria.')) return;
+          try { await api('DELETE', `/expenses/${e.id}`); toast('Despesa excluída.', 'success'); U.refresh(); } catch (err) { toast(errorMessage(err), 'error'); }
+        } }, 'Excluir')
+        : '—' },
+    ], expenseRows, { empty: 'Nenhuma despesa lançada nesta viagem.' });
+
+    const expenseForm = isRequester() ? h('details', { class: 'card', open: expenseRows.length === 0 },
+      h('summary', null, h('strong', null, 'Lançar nova despesa')),
+      buildForm({
+        id: 'expense-new',
+        submitLabel: 'Salvar despesa',
+        fields: [
+          { name: 'category', label: 'Categoria', type: 'select', options: U.CATEGORY_OPTIONS, required: true, placeholder: 'Selecione' },
+          { name: 'amount', label: 'Valor', type: 'money', required: true, hint: 'Use vírgula para centavos, ex.: 1.234,56' },
+          { name: 'currency', label: 'Moeda', type: 'select', options: ['BRL', 'USD', 'EUR'].map((c) => [c, c]), value: 'BRL' },
+          { name: 'expense_date', label: 'Data', type: 'date', required: true, value: new Date().toISOString().slice(0, 10) },
+          { name: 'payment_method', label: 'Forma de pagamento', type: 'select', options: U.PAYMENT_OPTIONS, required: true, placeholder: 'Selecione' },
+          { name: 'supplier_id', label: 'Fornecedor cadastrado', type: 'select', options: supplierOptions },
+          { name: 'supplier_name', label: 'Ou nome do fornecedor (livre)' },
+          { name: 'request_id', label: 'Vincular a pedido aprovado', type: 'select', options: requestOptions },
+          { name: 'receipt', label: 'Comprovante (PDF, JPG ou PNG, até 5 MB)', type: 'file', full: true },
+          { name: 'notes', label: 'Observações', type: 'textarea', full: true },
+        ],
+        onSubmit: async (values, { reset }) => {
+          const payload = { ...values, trip_id: Number(id) };
+          if (!payload.supplier_id) delete payload.supplier_id;
+          if (!payload.request_id) delete payload.request_id;
+          if (!payload.receipt) delete payload.receipt;
+          const saved = await api('POST', '/expenses', payload);
+          if (saved.status === 'flagged') toast(`Despesa salva com alerta: ${saved.warnings.join(' ')}`, 'error');
+          else toast('Despesa lançada.', 'success');
+          reset();
+          U.refresh();
+        },
+      }).form) : null;
+
+    return h('section', null,
+      pageTitle(`Viagem: ${trip.destination}`, h('div', { class: 'actions' },
+        h('button', { type: 'button', class: 'btn btn-secondary', onclick: () => download('despesas-por-viagem', { trip_id: id }).catch((e) => toast(errorMessage(e), 'error')) }, 'Exportar planilha'),
+        h('a', { class: 'btn btn-secondary', href: '#/viagens' }, 'Voltar'))),
+      h('div', { class: 'card' },
+        h('p', null, h('strong', null, 'Período: '), `${date(trip.start_date)} a ${date(trip.end_date)}`, ' · ',
+          h('strong', null, 'Situação: '), U.TRIP_STATUS_LABELS[trip.status], ' · ', h('strong', null, 'Solicitante: '), trip.requester_name || '—'),
+        h('p', null, h('strong', null, 'Finalidade: '), trip.purpose, ' · ', h('strong', null, 'Centro de custo: '), trip.cost_center, ' · ', h('strong', null, 'Projeto: '), trip.project || '—'),
+        h('p', null, h('strong', null, 'Orçamentos: '), trip.budgets.length ? trip.budgets.map((b) => h('a', { href: `#/orcamentos/${b.id}`, style: 'margin-right:10px' }, `#${b.id} (${U.BUDGET_STATUS_LABELS[b.status]})`)) : 'nenhum')),
+      h('div', { class: 'card' }, h('h2', null, 'Orçamento x gasto'), budgetBlock),
+      h('div', { class: 'two-col' },
+        h('div', { class: 'card' }, h('h2', null, 'Totais por categoria'), categoryTable),
+        h('div', { class: 'card' }, h('h2', null, 'Limites aplicados'), usageTable)),
+      h('div', { class: 'card' }, h('h2', null, 'Despesas'), h('div', { class: 'table-wrap' }, expenseTable)),
+      expenseForm);
+  });
+
+  // ---- Budgets ----
+  route('/orcamentos', async () => {
+    const budgets = await api('GET', '/budgets');
+    const trips = await api('GET', '/trips');
+    const columns = [
+      { label: 'Nº', render: (b) => h('a', { href: `#/orcamentos/${b.id}` }, `#${b.id}`) },
+      { label: 'Viagem', render: (b) => b.trip_destination },
+      { label: 'Situação', render: (b) => badge(U.BUDGET_STATUS_LABELS[b.status], U.BUDGET_BADGE[b.status]) },
+      { label: 'Total (R$)', num: true, render: (b) => money(b.total_cents) },
+      { label: 'Prazo', render: (b) => date(b.deadline) },
+      { label: 'Criado por', render: (b) => b.created_by_name || '—' },
+    ];
+    let createCard = null;
+    if (isRequester()) {
+      const rows = dynamicRows({
+        legend: 'Linhas do orçamento',
+        columns: [
+          { name: 'description', label: 'Descrição', placeholder: 'Ex.: Hospedagem 3 noites' },
+          { name: 'category', label: 'Categoria', type: 'select', options: U.CATEGORY_OPTIONS },
+          { name: 'estimated', label: 'Estimado (R$)', type: 'money', placeholder: '0,00' },
+        ],
+        initial: [{ category: 'lodging' }],
+      });
+      const { form } = buildForm({
+        id: 'budget-new',
+        submitLabel: 'Criar orçamento (rascunho)',
+        fields: [
+          { name: 'trip_id', label: 'Viagem', type: 'select', required: true, options: trips.map((t) => [String(t.id), t.destination]), placeholder: 'Selecione' },
+          { name: 'deadline', label: 'Prazo para aprovação', type: 'date' },
+        ],
+        extraNodes: [rows.node],
+        extraValues: () => ({ items: rows.values() }),
+        validate: (v) => {
+          const out = {};
+          const items = v.items || [];
+          if (!items.length || items.some((i) => !i.description)) out.items = 'Preencha a descrição de todas as linhas.';
+          else if (items.some((i) => U.parseMoneyText(i.estimated) === null)) out.items = 'Preencha o valor estimado de todas as linhas.';
+          return out;
+        },
+        onSubmit: async (values) => {
+          const payload = { trip_id: Number(values.trip_id), deadline: values.deadline, items: values.items.map((i) => ({ ...i, category: i.category })) };
+          const created = await api('POST', '/budgets', payload);
+          toast('Orçamento criado como rascunho.', 'success');
+          U.navigate(`#/orcamentos/${created.id}`);
+        },
+      });
+      createCard = h('div', { class: 'card' }, h('h2', null, 'Novo orçamento'), h('p', { class: 'muted' }, 'Depois de criado, envie para análise na página do orçamento.'), form);
+    }
+    return h('section', null,
+      pageTitle('Orçamentos'),
+      h('div', { class: 'card' }, table(columns, budgets, { empty: 'Nenhum orçamento.' })),
+      createCard);
+  });
+
+  route('/orcamentos/:id', async ({ id }) => {
+    const b = await api('GET', `/budgets/${id}`);
+    const me = user();
+    const isOwner = b.created_by === me.id;
+    const actionsRow = [];
+    const act = async (to, comment) => {
+      try {
+        await api('POST', `/budgets/${id}/transition`, { to, comment });
+        toast('Status atualizado e registrado no histórico.', 'success');
+        U.refresh();
+      } catch (err) {
+        toast(errorMessage(err), 'error');
+      }
+    };
+    const allowed = b.allowed_transitions || [];
+    const comment = h('textarea', { id: 'decision-comment', rows: 2, 'aria-describedby': 'decision-help' });
+    const decisionHelp = h('p', { id: 'decision-help', class: 'hint' }, 'Para rejeitar ou solicitar ajustes, o comentário é obrigatório.');
+    if (allowed.includes('submitted') && (isOwner || me.role === 'admin') && isRequester()) {
+      actionsRow.push(h('button', { type: 'button', class: 'btn', onclick: () => act('submitted') }, 'Enviar para análise'));
+    }
+    if (allowed.includes('under_review') && isApprover()) {
+      actionsRow.push(h('button', { type: 'button', class: 'btn', onclick: () => act('under_review') }, 'Iniciar análise'));
+    }
+    const decisionButtons = [];
+    if (allowed.includes('approved') && isApprover()) {
+      decisionButtons.push(h('button', { type: 'button', class: 'btn', onclick: () => act('approved', comment.value.trim()) }, 'Aprovar'));
+    }
+    if (allowed.includes('changes_requested') && isApprover()) {
+      decisionButtons.push(h('button', { type: 'button', class: 'btn btn-secondary', onclick: () => {
+        if (!comment.value.trim()) return toast('Informe o comentário para solicitar ajustes.', 'error');
+        return act('changes_requested', comment.value.trim());
+      } }, 'Solicitar ajustes'));
+    }
+    if (allowed.includes('rejected') && isApprover()) {
+      decisionButtons.push(h('button', { type: 'button', class: 'btn btn-danger', onclick: () => {
+        if (!comment.value.trim()) return toast('Informe o motivo da rejeição.', 'error');
+        return act('rejected', comment.value.trim());
+      } }, 'Rejeitar'));
+    }
+    const decisionPanel = decisionButtons.length
+      ? h('div', { class: 'card' }, h('h2', null, 'Decisão do aprovador'), h('label', { for: 'decision-comment' }, 'Comentário'), comment, decisionHelp, h('div', { class: 'actions', style: 'margin-top:8px' }, decisionButtons))
+      : null;
+
+    const editable = ['draft', 'changes_requested'].includes(b.status) && (isOwner || me.role === 'admin') && isRequester();
+    let editor = null;
+    if (editable) {
+      const rows = dynamicRows({
+        legend: 'Editar linhas do orçamento',
+        initial: b.items.map((i) => ({ description: i.description, category: i.category, estimated: (i.estimated_cents / 100).toFixed(2).replace('.', ',') })),
+        columns: [
+          { name: 'description', label: 'Descrição' },
+          { name: 'category', label: 'Categoria', type: 'select', options: U.CATEGORY_OPTIONS },
+          { name: 'estimated', label: 'Estimado (R$)', type: 'money' },
+        ],
+      });
+      editor = h('div', { class: 'card' }, h('h2', null, 'Linhas'),
+        h('form', { onsubmit: async (event) => {
+          event.preventDefault();
+          try {
+            await api('PUT', `/budgets/${id}/items`, { items: rows.values() });
+            toast('Linhas atualizadas.', 'success');
+            U.refresh();
+          } catch (err) { toast(errorMessage(err), 'error'); }
+        } }, rows.node, h('div', { class: 'actions', style: 'margin-top:8px' }, h('button', { class: 'btn', type: 'submit' }, 'Salvar linhas'))));
+    }
+
+    return h('section', null,
+      pageTitle(`Orçamento #${b.id}`, h('a', { class: 'btn btn-secondary', href: '#/orcamentos' }, 'Voltar')),
+      h('div', { class: 'card' },
+        h('p', null, h('strong', null, 'Viagem: '), h('a', { href: `#/viagens/${b.trip_id}` }, b.trip_destination), ' · ', h('strong', null, 'Situação: '), badge(U.BUDGET_STATUS_LABELS[b.status], U.BUDGET_BADGE[b.status])),
+        h('p', null, h('strong', null, 'Total estimado: '), money(b.total_cents), ' · ', h('strong', null, 'Prazo: '), date(b.deadline), ' · ', h('strong', null, 'Criado por: '), b.created_by_name || '—'),
+        b.status === 'approved' ? h('p', { class: 'alert ok', role: 'status' }, `Aprovado: este orçamento é o teto de gastos da viagem (${money(b.total_cents)}).`) : null),
+      h('div', { class: 'card' }, h('h2', null, 'Linhas'),
+        table([
+          { label: 'Descrição', render: (i) => i.description },
+          { label: 'Categoria', render: (i) => U.CATEGORY_LABELS[i.category] },
+          { label: 'Estimado (R$)', num: true, render: (i) => money(i.estimated_cents) },
+        ], b.items, { foot: [h('td', null, 'Total'), h('td', null), h('td', { class: 'num' }, money(b.total_cents))] })),
+      h('div', { class: 'card' }, h('h2', null, 'Ações'), actionsRow.length ? h('div', { class: 'actions' }, actionsRow) : h('p', { class: 'muted' }, 'Nenhuma ação disponível para o seu perfil neste status.')),
+      editor,
+      decisionPanel,
+      h('div', { class: 'card' }, h('h2', null, 'Histórico de status'),
+        table([
+          { label: 'Quando', render: (e) => e.created_at.replace('T', ' ') },
+          { label: 'Quem', render: (e) => e.user_name || 'sistema' },
+          { label: 'Mudança', render: (e) => e.from_status ? `${U.BUDGET_STATUS_LABELS[e.from_status]} → ${U.BUDGET_STATUS_LABELS[e.to_status]}` : `Criado: ${U.BUDGET_STATUS_LABELS[e.to_status]}` },
+          { label: 'Motivo / comentário', render: (e) => e.comment || '—' },
+        ], b.events)));
+  });
+
+  // ---- Spending limits (admin) ----
+  route('/limites', async () => {
+    const limits = await api('GET', '/limits');
+    const trips = await api('GET', '/trips');
+    const columns = [
+      { label: 'Regra', render: (l) => l.name },
+      { label: 'Perfil', render: (l) => l.role ? U.ROLE_LABELS[l.role] : 'Qualquer' },
+      { label: 'Categoria', render: (l) => l.category ? U.CATEGORY_LABELS[l.category] : 'Qualquer' },
+      { label: 'Viagem', render: (l) => l.trip_destination || (l.per_trip ? 'Cada viagem' : 'Qualquer') },
+      { label: 'Período', render: (l) => U.PERIOD_LABELS[l.period] },
+      { label: 'Teto (R$)', num: true, render: (l) => money(l.amount_cents) },
+      { label: 'Ação', render: (l) => badge(l.action === 'block' ? 'Bloquear' : 'Sinalizar', l.action === 'block' ? 'bad' : 'warn') },
+      { label: 'Excluir', render: (l) => h('button', { type: 'button', class: 'btn btn-danger btn-small', onclick: async () => {
+        if (!window.confirm(`Excluir a regra "${l.name}"?`)) return;
+        try { await api('DELETE', `/limits/${l.id}`); toast('Regra excluída.', 'success'); U.refresh(); } catch (err) { toast(errorMessage(err), 'error'); }
+      } }, 'Excluir') },
+    ];
+    const { form } = buildForm({
+      id: 'limit-new',
+      submitLabel: 'Criar regra',
+      fields: [
+        { name: 'name', label: 'Nome da regra', required: true, full: true },
+        { name: 'role', label: 'Perfil', type: 'select', options: [['', 'Qualquer perfil'], ['requester', 'Solicitante'], ['approver', 'Aprovador'], ['admin', 'Administrador']] },
+        { name: 'category', label: 'Categoria', type: 'select', options: [['', 'Qualquer categoria'], ...U.CATEGORY_OPTIONS] },
+        { name: 'trip_id', label: 'Viagem específica', type: 'select', options: [['', 'Qualquer viagem'], ...trips.map((t) => [String(t.id), t.destination])] },
+        { name: 'per_trip', label: 'Aplicar por viagem (cada viagem tem seu teto)', type: 'checkbox' },
+        { name: 'period', label: 'Período', type: 'select', required: true, options: U.PERIOD_OPTIONS, placeholder: 'Selecione' },
+        { name: 'amount', label: 'Teto (R$)', type: 'money', required: true },
+        { name: 'action', label: 'Ao exceder', type: 'select', required: true, options: [['block', 'Bloquear a despesa'], ['flag', 'Sinalizar e salvar com alerta']], placeholder: 'Selecione' },
+      ],
+      onSubmit: async (values, { reset }) => {
+        const payload = { ...values, per_trip: !!values.per_trip };
+        await api('POST', '/limits', payload);
+        toast('Regra criada.', 'success');
+        reset();
+        U.refresh();
+      },
+    });
+    return h('section', null,
+      pageTitle('Limites de gasto'),
+      h('div', { class: 'card' }, h('p', null,
+        h('strong', null, 'Bloquear: '), 'a despesa não é salva e a mensagem indica qual limite foi atingido. ',
+        h('strong', null, 'Sinalizar: '), 'a despesa é salva com situação "Sinalizada" e aviso visível. O orçamento aprovado da viagem sempre bloqueia.')),
+      h('div', { class: 'card' }, table(columns, limits, { empty: 'Nenhuma regra cadastrada.' })),
+      h('div', { class: 'card' }, h('h2', null, 'Nova regra'), form));
+  }, { roles: ['admin'] });
+})();
+
+;
+/* Views: suppliers, map, hotels, invoices, meal/lodging requests, agenda, weekly schedule,
+   monthly calendar, reports, settings and users, audit log. */
+(function () {
+  'use strict';
+  const U = window.UI;
+  const { h, api, money, date, table, badge, pageTitle, buildForm, toast, alertBox, errorMessage, download } = U;
+  const user = () => U.getUser();
+  const route = U.route;
+
+  function formValues(form) {
+    const out = {};
+    for (const el of form.elements) {
+      if (!el.name || el.type === 'file' || el.type === 'button' || el.type === 'submit') continue;
+      out[el.name] = el.type === 'checkbox' ? el.checked : el.value.trim();
+    }
+    return out;
+  }
+  function parseQuery(search) {
+    return Object.fromEntries(new URLSearchParams(search || ''));
+  }
+  const iso = (d) => d.toISOString().slice(0, 10);
+  function addDays(isoDay, n) {
+    const d = new Date(`${isoDay}T00:00:00Z`);
+    d.setUTCDate(d.getUTCDate() + n);
+    return iso(d);
+  }
+  function mondayOf(isoDay) {
+    const d = new Date(`${isoDay}T00:00:00Z`);
+    const day = (d.getUTCDay() + 6) % 7;
+    return addDays(isoDay, -day);
+  }
+  const diffDays = (a, b) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86400000);
+  const DAY_NAMES = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
+
+  // ---- Suppliers ----
+  route('/fornecedores', async () => {
+    const list = await api('GET', '/suppliers');
+    const typeFilter = h('select', { id: 'sup-type', 'aria-label': 'Filtrar por tipo' }, [['', 'Todos os tipos'], ...U.SUPPLIER_TYPES].map(([v, l]) => h('option', { value: v }, l)));
+    const cityFilter = h('input', { id: 'sup-q', type: 'search', placeholder: 'Buscar por nome ou documento', 'aria-label': 'Buscar fornecedor' });
+    const results = h('div', null);
+    const draw = () => {
+      const q = cityFilter.value.trim().toLowerCase();
+      const rows = list.filter((s) => (!typeFilter.value || s.type === typeFilter.value) && (!q || s.name.toLowerCase().includes(q) || (s.tax_id || '').includes(q)));
+      results.replaceChildren(table([
+        { label: 'Nome', render: (s) => s.name },
+        { label: 'Tipo', render: (s) => s.type_label },
+        { label: 'Cidade', render: (s) => s.city },
+        { label: 'Documento', render: (s) => s.tax_id || '—' },
+        { label: 'Situação', render: (s) => badge(s.status === 'active' ? 'Ativo' : 'Inativo', s.status === 'active' ? 'ok' : '') },
+        { label: 'Local', render: (s) => s.latitude != null ? 'Geocodificado' : h('span', { class: 'muted' }, 'Sem coordenadas') },
+      ], rows, { empty: 'Nenhum fornecedor encontrado.' }));
+    };
+    typeFilter.addEventListener('change', draw);
+    cityFilter.addEventListener('input', draw);
+    draw();
+
+    const form = buildForm({
+      id: 'sup-form',
+      submitLabel: 'Cadastrar fornecedor',
+      fields: [
+        { name: 'name', label: 'Nome', required: true, full: true },
+        { name: 'type', label: 'Tipo', type: 'select', required: true, options: U.SUPPLIER_TYPES, placeholder: 'Selecione' },
+        { name: 'status', label: 'Situação', type: 'select', options: [['active', 'Ativo'], ['inactive', 'Inativo']], value: 'active' },
+        { name: 'tax_id', label: 'CNPJ / documento fiscal' },
+        { name: 'city', label: 'Cidade', required: true },
+        { name: 'address', label: 'Endereço (para buscar coordenadas)', full: true },
+        { name: 'contact', label: 'Contato' },
+        { name: 'payment_terms', label: 'Condições de pagamento' },
+        { name: 'latitude', label: 'Latitude', type: 'number', step: 'any', hint: 'Ex.: -23.5629' },
+        { name: 'longitude', label: 'Longitude', type: 'number', step: 'any', hint: 'Ex.: -46.6544' },
+        { name: 'stars', label: 'Estrelas (hotel)', type: 'number', min: 1, max: 5, show: (v) => v.type === 'hotel' },
+        { name: 'rooms', label: 'Quartos (hotel)', type: 'number', min: 0, show: (v) => v.type === 'hotel' },
+        { name: 'nightly_min', label: 'Diária mínima (R$)', type: 'money', show: (v) => v.type === 'hotel', required: false },
+        { name: 'nightly_max', label: 'Diária máxima (R$)', type: 'money', show: (v) => v.type === 'hotel' },
+        { name: 'distance_km', label: 'Distância até o local de trabalho (km)', type: 'number', step: '0.1', min: 0, show: (v) => v.type === 'hotel' },
+        { name: 'breakfast_included', label: 'Café da manhã incluso', type: 'checkbox', show: (v) => v.type === 'hotel' },
+      ],
+      validate: (v) => {
+        if (v.type === 'hotel' && !v.nightly_min) return { nightly_min: 'Informe a diária mínima do hotel.' };
+        return null;
+      },
+      onSubmit: async (values, { reset }) => {
+        await api('POST', '/suppliers', values);
+        toast('Fornecedor cadastrado.', 'success');
+        reset();
+        U.refresh();
+      },
+      extraButtons: [h('button', { type: 'button', class: 'btn btn-secondary', onclick: async (event) => {
+        const f = event.target.closest('form');
+        const address = f.elements.namedItem('address').value.trim();
+        try {
+          const res = await api('POST', '/suppliers/geocode', { address });
+          if (res.found) {
+            f.elements.namedItem('latitude').value = res.latitude;
+            f.elements.namedItem('longitude').value = res.longitude;
+            toast(`Coordenadas encontradas: ${res.display_name}`, 'success');
+          } else toast(res.message, 'error');
+        } catch (err) { toast(errorMessage(err), 'error'); }
+      } }, 'Buscar coordenadas')],
+    });
+    return h('section', null,
+      pageTitle('Fornecedores', h('a', { class: 'btn btn-secondary', href: '#/mapa' }, 'Ver no mapa')),
+      h('div', { class: 'card' }, h('div', { class: 'row' }, h('div', { class: 'actions' }, typeFilter, cityFilter)), results),
+      U.getUser().role !== 'approver' ? h('div', { class: 'card' }, h('h2', null, 'Novo fornecedor'), form) : null);
+  });
+
+  // ---- Map (Leaflet + OpenStreetMap) ----
+  route('/mapa', async () => {
+    const suppliers = await api('GET', '/suppliers');
+    const cities = [...new Set(suppliers.map((s) => s.city))].sort();
+    const typeSel = h('select', { id: 'map-type', 'aria-label': 'Filtrar por tipo' }, [['', 'Todos os tipos'], ...U.SUPPLIER_TYPES].map(([v, l]) => h('option', { value: v }, l)));
+    const citySel = h('select', { id: 'map-city', 'aria-label': 'Filtrar por cidade' }, [['', 'Todas as cidades'], ...cities.map((c) => [c, c])].map(([v, l]) => h('option', { value: v }, l)));
+    const card = h('div', { class: 'card', 'aria-live': 'polite' }, h('p', { class: 'muted' }, 'Clique em um marcador para ver o fornecedor e suas despesas recentes.'));
+    const mapDiv = h('div', { id: 'map', role: 'region', 'aria-label': 'Mapa de fornecedores' });
+    const warning = window.L ? null : alertBox('O mapa não pôde ser carregado (Leaflet/OpenStreetMap). Verifique a conexão com a internet.', 'warn');
+    setTimeout(() => initMap(), 0);
+
+    function initMap() {
+      if (!window.L || !document.getElementById('map')) return;
+      const L = window.L;
+      const map = L.map('map').setView([-21.8, -45.2], 6);
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; Colaboradores do OpenStreetMap' }).addTo(map);
+      const layer = L.layerGroup().addTo(map);
+      U.setCleanup(() => map.remove());
+      const draw = () => {
+        layer.clearLayers();
+        const filtered = suppliers.filter((s) => (!typeSel.value || s.type === typeSel.value) && (!citySel.value || s.city === citySel.value) && s.latitude != null);
+        const points = [];
+        for (const s of filtered) {
+          points.push([s.latitude, s.longitude]);
+          L.marker([s.latitude, s.longitude]).bindTooltip(s.name).on('click', () => showCard(s.id)).addTo(layer);
+        }
+        if (points.length) map.fitBounds(points, { padding: [30, 30], maxZoom: 13 });
+      };
+      async function showCard(id) {
+        const s = await api('GET', `/suppliers/${id}`);
+        card.replaceChildren(
+          h('h2', null, s.name),
+          h('p', null, badge(s.type_label), ' ', badge(s.status === 'active' ? 'Ativo' : 'Inativo', s.status === 'active' ? 'ok' : '')),
+          h('p', null, s.address || s.city), h('p', null, h('strong', null, 'Contato: '), s.contact || '—'),
+          h('p', null, h('strong', null, 'Condições: '), s.payment_terms || '—'),
+          s.type === 'hotel' ? h('p', null, `${s.stars} estrelas · diária ${money(s.nightly_min_cents)} a ${money(s.nightly_max_cents)} · ${s.distance_km} km do local de trabalho`) : null,
+          h('h3', null, 'Despesas recentes'),
+          s.recent_expenses.length
+            ? h('ul', null, s.recent_expenses.map((e) => h('li', null, `${date(e.expense_date)} · ${U.CATEGORY_LABELS[e.category]} · ${money(e.amount_brl_cents)} · ${e.trip_destination}`)))
+            : h('p', { class: 'muted' }, 'Nenhuma despesa com este fornecedor.'),
+          h('a', { href: `#/fornecedores` }, 'Ver lista de fornecedores'));
+      }
+      typeSel.addEventListener('change', draw);
+      citySel.addEventListener('change', draw);
+      draw();
+    }
+
+    return h('section', null,
+      pageTitle('Mapa de fornecedores'),
+      warning,
+      h('div', { class: 'card' }, h('div', { class: 'actions' }, h('label', { for: 'map-type' }, 'Tipo'), typeSel, h('label', { for: 'map-city' }, 'Cidade'), citySel)),
+      h('div', { class: 'map-layout' }, mapDiv, card));
+  });
+
+  // ---- Hotels ----
+  route('/hoteis', async () => {
+    const suppliers = await api('GET', '/suppliers');
+    const trips = await api('GET', '/trips');
+    const cities = [...new Set(suppliers.filter((s) => s.type === 'hotel').map((s) => s.city))].sort();
+    const results = h('div', { 'aria-live': 'polite' });
+    const { form } = buildForm({
+      id: 'hotel-compare',
+      submitLabel: 'Comparar hotéis',
+      fields: [
+        { name: 'city', label: 'Cidade', type: 'select', required: true, options: cities.map((c) => [c, c]), placeholder: 'Selecione' },
+        { name: 'checkin', label: 'Entrada', type: 'date', required: true },
+        { name: 'checkout', label: 'Saída', type: 'date', required: true },
+        { name: 'trip_id', label: 'Viagem (usa o saldo do orçamento aprovado)', type: 'select', options: [['', 'Nenhuma'], ...trips.map((t) => [String(t.id), t.destination])] },
+        { name: 'budget', label: 'Ou orçamento para hospedagem (R$)', type: 'money' },
+      ],
+      validate: (v) => (v.checkin && v.checkout && v.checkout <= v.checkin ? { checkout: 'A saída deve ser após a entrada.' } : null),
+      onSubmit: async (values) => {
+        const qs = new URLSearchParams(Object.entries(values).filter(([, v]) => v !== undefined && v !== ''));
+        const data = await api('GET', `/hotels/compare?${qs}`);
+        results.replaceChildren(
+          h('p', null, `${data.hotels.length} hotel(is) em ${data.city} · ${data.nights} noite(s)`,
+            data.budget_cents !== null ? ` · orçamento disponível: ${money(data.budget_cents)}` : ' · sem orçamento informado'),
+          table([
+            { label: 'Hotel', render: (x) => h('a', { href: '#/mapa' }, x.name) },
+            { label: 'Estrelas', render: (x) => '★'.repeat(x.stars) },
+            { label: 'Distância', render: (x) => `${x.distance_km} km` },
+            { label: 'Diária (a partir de)', num: true, render: (x) => `${money(x.nightly_min_cents)} (até ${money(x.nightly_max_cents)})` },
+            { label: 'Total no período', num: true, render: (x) => money(x.total_cents) },
+            { label: 'Café da manhã', render: (x) => x.breakfast_included ? 'Sim' : 'Não' },
+            { label: 'Cabe no orçamento?', render: (x) => x.fits_budget === null ? '—' : badge(x.fits_budget ? 'Sim' : 'Não', x.fits_budget ? 'ok' : 'bad') },
+          ], data.hotels, { empty: 'Nenhum hotel ativo nesta cidade.' }));
+      },
+    });
+    return h('section', null, pageTitle('Comparar hotéis'),
+      h('div', { class: 'card' }, form), h('div', { class: 'card' }, results));
+  });
+
+  // ---- Invoices ----
+  route('/notas', async () => {
+    const list = await api('GET', '/invoices');
+    const suppliers = await api('GET', '/suppliers');
+    const expenses = await api('GET', '/expenses');
+    const trips = await api('GET', '/trips');
+    void trips;
+    const feedback = h('div', { 'aria-live': 'polite' });
+    const columns = [
+      { label: 'Número', render: (i) => `${i.number}${i.series ? `/${i.series}` : ''}` },
+      { label: 'Emissão', render: (i) => date(i.issue_date) },
+      { label: 'Fornecedor', render: (i) => i.supplier_name },
+      { label: 'Viagem', render: (i) => i.trip_destination || '—' },
+      { label: 'Bruto', num: true, render: (i) => money(i.gross_cents) },
+      { label: 'Impostos', num: true, render: (i) => money(i.tax_cents) },
+      { label: 'Líquido', num: true, render: (i) => money(i.net_cents) },
+      { label: 'Situação', render: (i) => badge(U.INVOICE_STATUS_LABELS[i.status], i.status === 'validada' ? 'ok' : i.status === 'cancelada' ? 'bad' : 'warn') },
+      { label: 'Arquivo', render: (i) => i.file_path ? h('a', { href: `/api/invoices/${i.id}/file` }, i.file_name || 'Abrir') : '—' },
+    ];
+    const expenseOptions = [['', 'Nenhuma'], ...expenses.map((e) => [String(e.id), `${date(e.expense_date)} · ${e.supplier_display_name || e.supplier_name || 'Sem fornecedor'} · ${money(e.amount_cents)}`])];
+    const supplierOptions = suppliers.map((s) => [String(s.id), s.name]);
+    const { form } = buildForm({
+      id: 'invoice-new',
+      submitLabel: 'Registrar nota',
+      fields: [
+        { name: 'number', label: 'Número da nota', required: true },
+        { name: 'series', label: 'Série' },
+        { name: 'issue_date', label: 'Data de emissão', type: 'date', required: true },
+        { name: 'supplier_id', label: 'Fornecedor', type: 'select', required: true, options: supplierOptions, placeholder: 'Selecione' },
+        { name: 'expense_id', label: 'Despesa vinculada', type: 'select', options: expenseOptions },
+        { name: 'gross', label: 'Valor bruto (R$)', type: 'money', required: true },
+        { name: 'tax', label: 'Impostos (R$)', type: 'money', hint: 'Opcional; padrão zero' },
+        { name: 'net', label: 'Valor líquido (R$)', type: 'money', hint: 'Opcional; deve ser bruto menos impostos' },
+        { name: 'status', label: 'Situação', type: 'select', options: [['pendente', 'Pendente'], ['validada', 'Validada'], ['cancelada', 'Cancelada']], value: 'pendente' },
+        { name: 'file', label: 'Arquivo da nota (PDF, JPG ou PNG)', type: 'file', full: true },
+      ],
+      extraButtons: [h('button', { type: 'button', class: 'btn btn-secondary', onclick: async (event) => {
+        const f = event.target.closest('form');
+        const payload = formValues(f);
+        try {
+          const res = await api('POST', '/invoices/validate', payload);
+          const messages = [...Object.values(res.errors), ...res.warnings];
+          feedback.replaceChildren(res.valid && !res.warnings.length
+            ? alertBox('Nota válida, sem avisos.', 'ok')
+            : alertBox(messages.length ? messages : ['Nota válida.'], res.valid ? 'warn' : 'error'));
+        } catch (err) { feedback.replaceChildren(alertBox(errorMessage(err))); }
+      } }, 'Validar sem salvar')],
+      onSubmit: async (values, { reset }) => {
+        const payload = { ...values };
+        delete payload.file;
+        if (values.file) payload.file = values.file;
+        const res = await api('POST', '/invoices', payload);
+        if (res.warnings.length) toast(`Nota salva com aviso: ${res.warnings.join(' ')}`, 'error');
+        else toast('Nota fiscal registrada.', 'success');
+        reset();
+        U.refresh();
+      },
+    });
+    return h('section', null,
+      pageTitle('Notas fiscais', h('a', { class: 'btn btn-secondary', href: '#/relatorios' }, 'Exportar registro')),
+      h('div', { class: 'card' }, h('h2', null, 'Registro de notas'), table(columns, list, { empty: 'Nenhuma nota registrada.' })),
+      user().role === 'approver' ? null : h('div', { class: 'card' }, h('h2', null, 'Nova nota fiscal'), feedback, form));
+  });
+
+  // ---- Meal and lodging requests ----
+  route('/pedidos', async () => {
+    const list = await api('GET', '/requests');
+    const trips = await api('GET', '/trips');
+    const columns = [
+      { label: 'Nº', render: (r) => h('a', { href: `#/pedidos/${r.id}` }, `#${r.id}`) },
+      { label: 'Solicitante', render: (r) => r.requester_name },
+      { label: 'Tipo', render: (r) => r.item_type === 'meal' ? 'Refeição' : 'Hospedagem' },
+      { label: 'Período', render: (r) => `${date(r.start_date)} a ${date(r.end_date)}` },
+      { label: 'Local', render: (r) => r.location },
+      { label: 'Estimado', num: true, render: (r) => money(r.estimated_cents) },
+      { label: 'Situação', render: (r) => badge(U.REQUEST_STATUS_LABELS[r.status], r.status === 'approved' ? 'ok' : r.status === 'rejected' ? 'bad' : 'warn') },
+    ];
+    const items = U.dynamicRows
+      ? null
+      : null;
+    void items;
+    const rowsEditor = makeItemsEditor();
+    const { form } = buildForm({
+      id: 'request-new',
+      submitLabel: 'Enviar pedido',
+      fields: [
+        { name: 'requester_name', label: 'Nome do solicitante', required: true, value: user().name },
+        { name: 'department', label: 'Departamento', required: true, value: user().department || '' },
+        { name: 'trip_id', label: 'Viagem', type: 'select', options: [['', 'Nenhuma (informar finalidade)'], ...trips.map((t) => [String(t.id), t.destination])] },
+        { name: 'purpose', label: 'Finalidade (se não houver viagem)', full: true },
+        { name: 'start_date', label: 'Data inicial', type: 'date', required: true },
+        { name: 'end_date', label: 'Data final', type: 'date', required: true },
+        { name: 'location', label: 'Local', required: true },
+        { name: 'item_type', label: 'Tipo de item', type: 'select', required: true, options: U.ITEM_TYPE_OPTIONS, placeholder: 'Selecione' },
+        { name: 'estimated', label: 'Custo estimado (R$)', type: 'money', required: true, hint: 'Deve ser igual à soma dos itens' },
+        { name: 'justification', label: 'Justificativa', type: 'textarea', required: true, full: true },
+      ],
+      extraNodes: [rowsEditor.node],
+      extraValues: () => ({ items: rowsEditor.values() }),
+      validate: (v) => {
+        const out = {};
+        if (!v.trip_id && !v.purpose) out.purpose = 'Informe a viagem ou a finalidade.';
+        const items = v.items || [];
+        if (!items.length) out.items = 'Adicione pelo menos um item.';
+        else items.forEach((it, i) => {
+          if (!it.description) out[`items[${i}].description`] = `Item ${i + 1}: informe a descrição.`;
+          if (!/^\d+$/.test(it.quantity) || Number(it.quantity) < 1) out[`items[${i}].quantity`] = `Item ${i + 1}: quantidade inteira maior que zero.`;
+          if (U.parseMoneyText(it.unit_cost) === null) out[`items[${i}].unit_cost`] = `Item ${i + 1}: custo unitário inválido.`;
+        });
+        if (v.estimated && items.length && out.items === undefined) {
+          const total = items.reduce((acc, it) => acc + (Number(it.quantity) || 0) * (U.parseMoneyText(it.unit_cost) || 0), 0);
+          if (Math.abs(total - (U.parseMoneyText(v.estimated) || 0)) > 0.001) out.estimated = `O custo estimado deve ser igual à soma dos itens (${money(Math.round(total * 100))}).`;
+        }
+        return out;
+      },
+      onSubmit: async (values, { reset }) => {
+        const payload = { ...values, trip_id: values.trip_id ? Number(values.trip_id) : undefined, estimated: values.estimated, items: values.items };
+        const created = await api('POST', '/requests', payload);
+        toast('Pedido enviado ao aprovador.', 'success');
+        reset();
+        U.navigate(`#/pedidos/${created.id}`);
+      },
+    });
+    return h('section', null,
+      pageTitle('Pedidos de refeição e hospedagem'),
+      h('div', { class: 'card' }, table(columns, list, { empty: 'Nenhum pedido.' })),
+      h('div', { class: 'card' }, h('h2', null, 'Novo pedido'),
+        h('p', { class: 'muted' }, 'Campos obrigatórios estão marcados com *. Se algo faltar, a lista de campos pendentes aparece antes do envio.'),
+        form));
+  });
+
+  function makeItemsEditor() {
+    const rows = [];
+    const body = h('div', { class: 'items-editor' });
+    function addRow() {
+      const id = `it${rows.length}-${Math.random().toString(36).slice(2, 6)}`;
+      const d = h('input', { id: `${id}-d`, type: 'text', placeholder: 'Ex.: Almoço da equipe' });
+      const q = h('input', { id: `${id}-q`, type: 'number', min: 1, value: 1 });
+      const c = h('input', { id: `${id}-c`, type: 'text', inputmode: 'decimal', placeholder: '0,00' });
+      const node = h('div', { class: 'item-row' },
+        h('div', { class: 'field' }, h('label', { for: `${id}-d` }, 'Descrição do item'), d),
+        h('div', { class: 'field' }, h('label', { for: `${id}-q` }, 'Quantidade'), q),
+        h('div', { class: 'field' }, h('label', { for: `${id}-c` }, 'Custo unitário (R$)'), c),
+        h('div', { class: 'field' }, h('span', { class: 'hint' }, ' '), h('button', { type: 'button', class: 'btn btn-secondary btn-small', onclick: () => {
+          if (rows.length === 1) return toast('Mantenha pelo menos um item.', 'error');
+          const idx = rows.findIndex((r) => r.node === node);
+          rows.splice(idx, 1);
+          node.remove();
+          return null;
+        } }, 'Remover')));
+      rows.push({ node, d, q, c });
+      body.appendChild(node);
+    }
+    addRow();
+    const node = h('fieldset', null, h('legend', null, 'Itens do pedido'), body,
+      h('div', { class: 'actions', style: 'margin-top:8px' }, h('button', { type: 'button', class: 'btn btn-secondary btn-small', onclick: addRow }, 'Adicionar item')));
+    return {
+      node,
+      values: () => rows.map((r) => ({ description: r.d.value.trim(), quantity: r.q.value.trim(), unit_cost: r.c.value.trim() })),
+    };
+  }
+
+  route('/pedidos/:id', async ({ id }) => {
+    const r = await api('GET', `/requests/${id}`);
+    const me = user();
+    const decideBtns = [];
+    const comment = h('textarea', { id: 'req-comment', rows: 2 });
+    const decide = async (decision) => {
+      try {
+        await api('POST', `/requests/${id}/decision`, { decision, comment: comment.value.trim() });
+        toast(decision === 'approved' ? 'Pedido aprovado.' : 'Pedido rejeitado.', 'success');
+        U.refresh();
+      } catch (err) { toast(errorMessage(err), 'error'); }
+    };
+    if (r.status === 'submitted' && ['approver', 'admin'].includes(me.role)) {
+      decideBtns.push(h('button', { type: 'button', class: 'btn', onclick: () => decide('approved') }, 'Aprovar'));
+      decideBtns.push(h('button', { type: 'button', class: 'btn btn-danger', onclick: () => {
+        if (!comment.value.trim()) return toast('Informe o motivo da rejeição.', 'error');
+        return decide('rejected');
+      } }, 'Rejeitar'));
+    }
+    let genPanel = null;
+    if (r.status === 'approved' && r.expenses.length === 0 && ['requester', 'admin'].includes(me.role)) {
+      const trips = await api('GET', '/trips');
+      const tripSel = h('select', { id: 'gen-trip', 'aria-label': 'Viagem da despesa' }, [['', 'Selecione a viagem'], ...trips.map((t) => [String(t.id), t.destination])].map(([v, l]) => h('option', { value: v, selected: String(r.trip_id || '') === v }, l)));
+      genPanel = h('div', { class: 'card' }, h('h2', null, 'Gerar despesa na viagem'),
+        h('p', { class: 'muted' }, 'Cria uma despesa com o valor estimado, vinculada a este pedido, e passa pelas regras de limite.'),
+        r.trip_id ? null : h('div', { class: 'field' }, h('label', { for: 'gen-trip' }, 'Viagem'), tripSel),
+        h('button', { type: 'button', class: 'btn', onclick: async () => {
+          try {
+            const tripId = r.trip_id || tripSel.value;
+            if (!tripId) return toast('Selecione a viagem.', 'error');
+            await api('POST', `/requests/${id}/expense`, { trip_id: Number(tripId) });
+            toast('Despesa gerada a partir do pedido.', 'success');
+            return U.refresh();
+          } catch (err) { return toast(errorMessage(err), 'error'); }
+        } }, 'Gerar despesa'));
+    }
+    return h('section', null,
+      pageTitle(`Pedido #${r.id}`, h('a', { class: 'btn btn-secondary', href: '#/pedidos' }, 'Voltar')),
+      h('div', { class: 'card' },
+        h('p', null, h('strong', null, 'Situação: '), badge(U.REQUEST_STATUS_LABELS[r.status], r.status === 'approved' ? 'ok' : r.status === 'rejected' ? 'bad' : 'warn')),
+        h('p', null, h('strong', null, 'Solicitante: '), `${r.requester_name} · ${r.department}`),
+        h('p', null, h('strong', null, 'Tipo: '), r.item_type === 'meal' ? 'Refeição' : 'Hospedagem', ' · ', h('strong', null, 'Local: '), r.location, ' · ', h('strong', null, 'Período: '), `${date(r.start_date)} a ${date(r.end_date)}`),
+        h('p', null, h('strong', null, 'Viagem: '), r.trip_id ? h('a', { href: `#/viagens/${r.trip_id}` }, `#${r.trip_id}`) : (r.purpose || '—')),
+        h('p', null, h('strong', null, 'Justificativa: '), r.justification),
+        r.decision_comment ? h('p', null, h('strong', null, 'Comentário do aprovador: '), r.decision_comment) : null),
+      h('div', { class: 'card' }, h('h2', null, 'Itens'),
+        table([
+          { label: 'Descrição', render: (i) => i.description },
+          { label: 'Qtd.', num: true, render: (i) => i.quantity },
+          { label: 'Custo unitário', num: true, render: (i) => money(i.unit_cost_cents) },
+          { label: 'Subtotal', num: true, render: (i) => money(i.unit_cost_cents * i.quantity) },
+        ], r.items, { foot: [h('td', null, 'Total estimado'), h('td'), h('td'), h('td', { class: 'num' }, money(r.estimated_cents))] })),
+      decideBtns.length ? h('div', { class: 'card' }, h('h2', null, 'Decisão'), h('label', { for: 'req-comment' }, 'Comentário (obrigatório para rejeição)'), comment, h('div', { class: 'actions', style: 'margin-top:8px' }, decideBtns)) : null,
+      genPanel,
+      r.expenses.length ? h('p', { class: 'alert ok', role: 'status' }, `Despesa gerada: ${r.expenses.length} lançamento(s) vinculado(s).`) : null);
+  });
+
+  // ---- Agenda ----
+  route('/agenda', async () => {
+    const events = await api('GET', '/events');
+    const suppliers = await api('GET', '/suppliers');
+    const trips = await api('GET', '/trips');
+    const columns = [
+      { label: 'Início', render: (e) => U.dateTime(e.starts_at) },
+      { label: 'Término', render: (e) => U.dateTime(e.ends_at).split(' ')[1] },
+      { label: 'Evento', render: (e) => e.title },
+      { label: 'Tipo', render: (e) => U.EVENT_KIND_LABELS[e.kind] },
+      { label: 'Local', render: (e) => e.location || '—' },
+      { label: 'Participantes', render: (e) => e.attendees || '—' },
+      { label: 'Excluir', render: (e) => h('button', { type: 'button', class: 'btn btn-danger btn-small', onclick: async () => {
+        if (!window.confirm('Excluir este evento?')) return;
+        try { await api('DELETE', `/events/${e.id}`); toast('Evento excluído.', 'success'); U.refresh(); } catch (err) { toast(errorMessage(err), 'error'); }
+      } }, 'Excluir') },
+    ];
+    const { form } = buildForm({
+      id: 'event-new',
+      submitLabel: 'Criar evento',
+      fields: [
+        { name: 'title', label: 'Título', required: true, full: true },
+        { name: 'kind', label: 'Tipo', type: 'select', required: true, options: U.EVENT_KIND, placeholder: 'Selecione' },
+        { name: 'starts_at', label: 'Início', type: 'datetime', required: true },
+        { name: 'ends_at', label: 'Término', type: 'datetime', required: true },
+        { name: 'location', label: 'Local' },
+        { name: 'supplier_id', label: 'Local no mapa (fornecedor)', type: 'select', options: [['', 'Nenhum'], ...suppliers.map((s) => [String(s.id), `${s.name} (${s.city})`])] },
+        { name: 'trip_id', label: 'Viagem', type: 'select', options: [['', 'Nenhuma'], ...trips.map((t) => [String(t.id), t.destination])] },
+        { name: 'attendees', label: 'Participantes', full: true },
+        { name: 'notes', label: 'Observações', type: 'textarea', full: true },
+      ],
+      onSubmit: async (values, { reset }) => {
+        const payload = { ...values };
+        if (payload.supplier_id) payload.supplier_id = Number(payload.supplier_id);
+        if (payload.trip_id) payload.trip_id = Number(payload.trip_id);
+        await api('POST', '/events', payload);
+        toast('Evento criado.', 'success');
+        reset();
+        U.refresh();
+      },
+    });
+    return h('section', null,
+      pageTitle('Agenda', h('a', { class: 'btn btn-secondary', href: '#/agenda/semana' }, 'Ver semana')),
+      h('div', { class: 'card' }, table(columns, events, { empty: 'Nenhum evento agendado.' })),
+      h('div', { class: 'card' }, h('h2', null, 'Novo evento'), form));
+  });
+
+  route('/agenda/semana', async (params, ctx) => {
+    const q = parseQuery(ctx.query);
+    const start = mondayOf(q.start || iso(new Date()));
+    const end = addDays(start, 6);
+    const events = await api('GET', `/events?from=${start}&to=${end}`);
+    const HOUR_START = 7;
+    const HOURS = 14;
+    const ROW = 48;
+    const headers = [h('div', { class: 'hdr' }, 'Hora')];
+    for (let i = 0; i < 7; i++) headers.push(h('div', { class: 'hdr' }, `${DAY_NAMES[i]} ${addDays(start, i).slice(8)}/${addDays(start, i).slice(5, 7)}`));
+    const hourCol = h('div', { class: 'hours' }, Array.from({ length: HOURS }, (_, i) => h('div', { class: 'hour', style: 'height:48px' }, `${String(HOUR_START + i).padStart(2, '0')}:00`)));
+    const dayCols = [];
+    for (let i = 0; i < 7; i++) {
+      const day = addDays(start, i);
+      const col = h('div', { class: 'daycol', 'aria-label': `Agenda de ${day}` });
+      for (let s = 0; s < HOURS; s++) col.appendChild(h('div', { class: 'slot', style: `top:${s * ROW}px` }));
+      for (const e of events.filter((ev) => ev.starts_at.startsWith(day))) {
+        const [, sTime] = e.starts_at.split('T');
+        const [, eTime] = e.ends_at.split('T');
+        const sMin = Number(sTime.slice(0, 2)) * 60 + Number(sTime.slice(3, 5));
+        const eMin = Number(eTime.slice(0, 2)) * 60 + Number(eTime.slice(3, 5));
+        const top = Math.max(0, ((sMin - HOUR_START * 60) / 60) * ROW);
+        const height = Math.max(24, ((eMin - sMin) / 60) * ROW - 2);
+        col.appendChild(h('div', { class: 'ev', style: `top:${top}px;height:${height}px`, title: `${e.title} (${sTime}–${eTime})` },
+          h('strong', null, `${sTime}–${eTime} `), e.title, e.location ? h('div', { class: 'muted' }, e.location) : null));
+      }
+      dayCols.push(col);
+    }
+    const grid = h('div', { class: 'week-grid', role: 'table', 'aria-label': `Semana de ${start} a ${end}` }, headers, hourCol, ...dayCols);
+    return h('section', null,
+      pageTitle('Agenda semanal'),
+      h('div', { class: 'row card' },
+        h('a', { class: 'btn btn-secondary', href: `#/agenda/semana?start=${addDays(start, -7)}` }, '← Semana anterior'),
+        h('strong', null, `${date(start)} a ${date(end)}`),
+        h('a', { class: 'btn btn-secondary', href: `#/agenda/semana?start=${addDays(start, 7)}` }, 'Próxima semana →'),
+        h('a', { class: 'btn btn-secondary', href: '#/agenda' }, 'Lista e cadastro')),
+      h('div', { class: 'week-scroll' }, grid),
+      h('p', { class: 'muted' }, 'Grade de 07:00 às 21:00. Deslize horizontalmente se necessário.'));
+  });
+
+  // ---- Monthly / weekly calendar ----
+  route('/calendario', async (params, ctx) => {
+    const q = parseQuery(ctx.query);
+    const view = q.view === 'week' ? 'week' : 'month';
+    const base = q.date && /^\d{4}-\d{2}-\d{2}$/.test(q.date) ? q.date : iso(new Date());
+    let from;
+    let to;
+    if (view === 'week') {
+      from = mondayOf(base);
+      to = addDays(from, 6);
+    } else {
+      const first = `${base.slice(0, 7)}-01`;
+      from = mondayOf(first);
+      const lastDay = iso(new Date(Date.UTC(Number(base.slice(0, 4)), Number(base.slice(5, 7)), 0)));
+      to = addDays(mondayOf(lastDay), 6);
+    }
+    const data = await api('GET', `/calendar?from=${from}&to=${to}`);
+    const selected = q.day || base;
+
+    const weeks = [];
+    const totalDays = diffDays(from, to) + 1;
+    for (let w = 0; w < totalDays / 7; w++) weeks.push(addDays(from, w * 7));
+
+    const nav = view === 'week'
+      ? [`#/calendario?view=week&date=${addDays(from, -7)}`, `#/calendario?view=week&date=${addDays(from, 7)}`]
+      : [`#/calendario?view=month&date=${addDays(from, -28)}`, `#/calendario?view=month&date=${addDays(to, 1)}`];
+    const monthLabel = new Date(`${base}T12:00:00Z`).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+
+    const weekNodes = weeks.map((ws) => {
+      const we = addDays(ws, 6);
+      const bars = data.trips
+        .filter((t) => t.end_date >= ws && t.start_date <= we)
+        .map((t, lane) => {
+          const startCol = Math.max(0, diffDays(ws, t.start_date < ws ? ws : t.start_date));
+          const endCol = Math.min(6, diffDays(ws, t.end_date > we ? we : t.end_date));
+          return h('div', { class: 'trip-bar', style: `grid-column:${startCol + 1} / ${endCol + 2};grid-row:${lane + 1}`, title: `${t.destination}: ${date(t.start_date)} a ${date(t.end_date)}` }, `✈ ${t.destination}`);
+        });
+      const barCount = bars.length;
+      const dayNodes = [];
+      for (let i = 0; i < 7; i++) {
+        const day = addDays(ws, i);
+        const dayEvents = data.events.filter((e) => e.starts_at.startsWith(day));
+        const dayDeadlines = data.deadlines.filter((d) => d.deadline === day);
+        const isOther = view === 'month' && day.slice(0, 7) !== base.slice(0, 7);
+        const pressed = selected === day;
+        dayNodes.push(h('div', {
+          class: `day${isOther ? ' other' : ''}`, role: 'button', tabindex: 0, 'aria-pressed': pressed ? 'true' : 'false',
+          'aria-label': `${date(day)}: ${dayEvents.length} evento(s), ${dayDeadlines.length} prazo(s) de orçamento`,
+          onclick: () => selectDay(day), onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectDay(day); } },
+        },
+        h('div', { class: 'num' }, Number(day.slice(8))),
+        dayEvents.slice(0, view === 'week' ? 20 : 3).map((e) => h('span', { class: 'chip', title: e.title }, `${e.starts_at.slice(11)} ${e.title}`)),
+        dayDeadlines.map((d) => h('span', { class: 'chip deadline' }, `Prazo orçamento: ${d.destination}`)),
+        dayEvents.length > 3 && view === 'month' ? h('span', { class: 'muted' }, `+${dayEvents.length - 3} evento(s)`) : null));
+      }
+      return h('div', { class: 'week-row' },
+        h('div', { class: 'bars', style: `min-height:${barCount ? barCount * 26 + 4 : 0}px` }, bars),
+        h('div', { class: 'days' }, dayNodes));
+    });
+
+    function selectDay(day) {
+      U.navigate(`#/calendario?view=${view}&date=${base}&day=${day}`);
+    }
+    const dayEvents = data.events.filter((e) => e.starts_at.startsWith(selected));
+    const dayDetail = h('div', { class: 'card', 'aria-live': 'polite' },
+      h('h2', null, `Dia ${date(selected)}`),
+      dayEvents.length
+        ? h('ul', null, dayEvents.map((e) => h('li', null, `${e.starts_at.slice(11)}–${e.ends_at.slice(11)} · ${e.title}${e.location ? ` (${e.location})` : ''}`)))
+        : h('p', { class: 'muted' }, 'Nenhum evento neste dia.'),
+      data.deadlines.filter((d) => d.deadline === selected).map((d) => h('p', null, badge(`Prazo de orçamento: ${d.destination}`, 'warn'))),
+      data.trips.filter((t) => t.start_date <= selected && t.end_date >= selected).map((t) => h('p', null, `Viagem ativa: `, h('a', { href: `#/viagens` }, t.destination))));
+
+    return h('section', null,
+      pageTitle('Calendário'),
+      h('div', { class: 'row card' },
+        h('div', { class: 'tabs', role: 'group', 'aria-label': 'Visualização' },
+          h('a', { class: 'btn btn-secondary', href: `#/calendario?view=month&date=${base}`, 'aria-current': view === 'month' ? 'page' : null }, 'Mês'),
+          h('a', { class: 'btn btn-secondary', href: `#/calendario?view=week&date=${base}`, 'aria-current': view === 'week' ? 'page' : null }, 'Semana')),
+        h('div', { class: 'actions' }, h('a', { class: 'btn btn-secondary', href: nav[0] }, '← Anterior'), h('strong', null, view === 'month' ? monthLabel : `${date(from)} a ${date(to)}`), h('a', { class: 'btn btn-secondary', href: nav[1] }, 'Próximo →'))),
+      h('div', { class: 'month-grid', role: 'grid', 'aria-label': 'Calendário' },
+        DAY_NAMES.map((d) => h('div', { class: 'dow', role: 'columnheader' }, d)),
+        weekNodes),
+      dayDetail);
+  });
+
+  // ---- Reports (spreadsheet exports) ----
+  route('/relatorios', async () => {
+    const trips = await api('GET', '/trips');
+    const feedback = h('div', { 'aria-live': 'polite' });
+    const params = () => ({ trip_id: undefined });
+    void params;
+    const makeBtn = (label, name, needsTrip = false) => h('button', { type: 'button', class: 'btn', onclick: async (event) => {
+      const f = event.target.closest('section').querySelector('form');
+      const values = formValues(f);
+      if (needsTrip && !values.trip_id) return toast('Selecione uma viagem para esta planilha.', 'error');
+      try {
+        await download(name, { trip_id: values.trip_id, from: values.from, to: values.to });
+      } catch (err) { feedback.replaceChildren(alertBox(errorMessage(err))); }
+      return null;
+    } }, label);
+    const formNode = h('form', { class: 'form', id: 'export-filters', onsubmit: (e) => e.preventDefault() },
+      h('div', { class: 'field full' }, h('label', { for: 'exp-trip' }, 'Viagem (para planilhas por viagem)'),
+        h('select', { id: 'exp-trip', name: 'trip_id' }, [['', 'Todas as viagens'], ...trips.map((t) => [String(t.id), t.destination])].map(([v, l]) => h('option', { value: v }, l)))),
+      h('div', { class: 'field' }, h('label', { for: 'exp-from' }, 'De'), h('input', { id: 'exp-from', name: 'from', type: 'date' })),
+      h('div', { class: 'field' }, h('label', { for: 'exp-to' }, 'Até'), h('input', { id: 'exp-to', name: 'to', type: 'date' })));
+    return h('section', null,
+      pageTitle('Relatórios em planilha (.xlsx)'),
+      h('div', { class: 'card' }, h('h2', null, 'Filtros'), formNode,
+        h('p', { class: 'muted' }, 'As planilhas têm cabeçalho, valores em R$ formatados, datas em dd/mm/aaaa e linha de totais com fórmulas.')),
+      feedback,
+      h('div', { class: 'card actions' },
+        makeBtn('Despesas por viagem', 'despesas-por-viagem'),
+        makeBtn('Despesas por período', 'despesas-por-periodo'),
+        makeBtn('Fornecedores', 'fornecedores'),
+        makeBtn('Registro de notas fiscais', 'notas-fiscais'),
+        makeBtn('Orçado x realizado', 'orcado-x-realizado')));
+  });
+
+  // ---- Settings and users (admin) ----
+  route('/configuracoes', async () => {
+    const settings = await api('GET', '/settings');
+    const users = await api('GET', '/users');
+    const rate = (c) => (settings.rates.find((r) => r.currency === c) || { rate_to_brl: '' }).rate_to_brl;
+    const { form } = buildForm({
+      id: 'settings-form',
+      submitLabel: 'Salvar configurações',
+      fields: [
+        { name: 'display_currency', label: 'Moeda de exibição', type: 'select', options: settings.currencies.map((c) => [c, c]), value: settings.display_currency, hint: 'Valores são armazenados em R$ e convertidos pela taxa abaixo.' },
+        { name: 'usd', label: 'USD → R$ (taxa)', type: 'number', step: '0.0001', min: 0, value: rate('USD') },
+        { name: 'eur', label: 'EUR → R$ (taxa)', type: 'number', step: '0.0001', min: 0, value: rate('EUR') },
+      ],
+      onSubmit: async (values) => {
+        await api('PUT', '/settings', { display_currency: values.display_currency, rates: [{ currency: 'USD', rate_to_brl: values.usd }, { currency: 'EUR', rate_to_brl: values.eur }] });
+        await U.refreshSettings();
+        toast('Configurações salvas.', 'success');
+        U.refresh();
+      },
+    });
+    const { form: userForm } = buildForm({
+      id: 'user-new',
+      submitLabel: 'Criar usuário',
+      fields: [
+        { name: 'name', label: 'Nome', required: true },
+        { name: 'email', label: 'E-mail', type: 'email', required: true },
+        { name: 'password', label: 'Senha inicial (mín. 8)', type: 'password', required: true },
+        { name: 'role', label: 'Perfil', type: 'select', required: true, options: [['requester', 'Solicitante'], ['approver', 'Aprovador'], ['admin', 'Administrador']], placeholder: 'Selecione' },
+        { name: 'department', label: 'Departamento' },
+      ],
+      onSubmit: async (values, { reset }) => {
+        await api('POST', '/users', values);
+        toast('Usuário criado.', 'success');
+        reset();
+        U.refresh();
+      },
+    });
+    return h('section', null,
+      pageTitle('Configurações'),
+      h('div', { class: 'card' }, h('h2', null, 'Moeda e câmbio'), form),
+      h('div', { class: 'card' }, h('h2', null, 'Usuários'),
+        table([
+          { label: 'Nome', render: (u) => u.name },
+          { label: 'E-mail', render: (u) => u.email },
+          { label: 'Perfil', render: (u) => u.role_label },
+          { label: 'Departamento', render: (u) => u.department || '—' },
+        ], users)),
+      h('div', { class: 'card' }, h('h2', null, 'Novo usuário'), userForm));
+  }, { roles: ['admin'] });
+
+  // ---- Audit log (admin) ----
+  route('/auditoria', async () => {
+    const rows = await api('GET', '/audit?limit=300');
+    return h('section', null,
+      pageTitle('Auditoria'),
+      h('div', { class: 'card' }, table([
+        { label: 'Quando', render: (r) => r.created_at },
+        { label: 'Usuário', render: (r) => r.user_name },
+        { label: 'Ação', render: (r) => r.action },
+        { label: 'Entidade', render: (r) => r.entity },
+        { label: 'ID', num: true, render: (r) => r.entity_id ?? '—' },
+        { label: 'Detalhes', render: (r) => h('code', { style: 'white-space:pre-wrap;word-break:break-word;font-size:.78rem' }, JSON.stringify(r.details).slice(0, 240)) },
+      ], rows, { empty: 'Sem registros.' })));
+  }, { roles: ['admin'] });
+})();
+
+</script>
+</body>
+</html>
